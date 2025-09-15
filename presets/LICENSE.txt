@@ -1,0 +1,4 @@
+DISREGARD THE FM EDITOR'S LICENSE FOR THIS DIRECTORY.
+
+The FM instrument presets are not supplied under that license, but instead are
+available for free use with no restrictions, nor requirements to fulfill.

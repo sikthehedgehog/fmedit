@@ -1,0 +1,18 @@
+    include "addresses.68k"
+    include "define.68k"
+    include "macros.68k"
+    
+    include "header.68k"
+    
+    include "main.68k"
+    include "video.68k"
+    include "sound.68k"
+    include "joypad.68k"
+    include "ui.68k"
+    include "ui_cursor.68k"
+    include "ui_edit.68k"
+    include "ui_draw.68k"
+    include "load_save.68k"
+    
+    include "variables.68k"
+    include "data.68k"

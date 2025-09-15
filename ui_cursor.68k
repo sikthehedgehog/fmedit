@@ -1,0 +1,454 @@
+                        rsreset
+UI_OPTION_MUL:          rs.b 4          ; MUL for each slot
+UI_OPTION_DT:           rs.b 4          ; DT for each slot
+UI_OPTION_AM:           rs.b 4          ; AM for each slot
+UI_OPTION_TL:           rs.b 4          ; TL for each slot
+UI_OPTION_SL:           rs.b 4          ; SL for each slot
+UI_OPTION_AR:           rs.b 4          ; AR for each slot
+UI_OPTION_DR:           rs.b 4          ; DR for each slot
+UI_OPTION_SR:           rs.b 4          ; SR for each slot
+UI_OPTION_RR:           rs.b 4          ; RR for each slot
+UI_OPTION_KS:           rs.b 4          ; KS for each slot
+UI_OPTION_SSGEG:        rs.b 4          ; SSG-EG for each slot
+
+UI_OPTION_FEEDBACK:     rs.b 1          ; Feedback
+UI_OPTION_ALGORITHM:    rs.b 1          ; Algorithm
+
+UI_OPTION_NOTE:         rs.b 1          ; Pitch
+UI_OPTION_LFO:          rs.b 1          ; LFO
+UI_OPTION_PMS:          rs.b 1          ; PMS
+UI_OPTION_AMS:          rs.b 1          ; AMS
+
+;*******************************************************************************
+; UpdateCursorAnim
+; Updates the cursor color animation.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+UpdateCursorAnim:
+    move.b  (CursorAnim).w, d0          ; Advance cursor animation
+    addq.w  #1, d0
+    move.b  d0, (CursorAnim).w
+    
+    andi.w  #$0F<<1, d0                 ; Get color to use for the cursor
+    lea     CursorColorData(pc), a0
+    move.w  (a0,d0.w), d0
+    
+    SetCramAddr 2*$0F, (VdpCtrl)        ; Write the cursor's color
+    move.w  d0, (VdpData)
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; MoveCursorWithDPad
+; Checks for D-pad input and moves the cursor as needed.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+MoveCursorWithDPad:
+    move.w  (JoyPress).w, d0            ; Get joypad input
+    
+    lea     CursorUpTable(pc), a0       ; Move up?
+    btst    #JOY_UP, d0
+    bne.s   @MoveOk
+    
+    lea     CursorDownTable(pc), a0     ; Move down?
+    btst    #JOY_DOWN, d0
+    bne.s   @MoveOk
+    
+    lea     CursorLeftTable(pc), a0     ; Move to the left?
+    btst    #JOY_LEFT, d0
+    bne.s   @MoveOk
+    
+    lea     CursorRightTable(pc), a0    ; Move to the right?
+    btst    #JOY_RIGHT, d0
+    bne.s   @MoveOk
+    
+    rts                                 ; No D-pad buttons pressed
+
+;-------------------------------------------------------------------------------
+
+@MoveOk:
+    moveq   #0, d1                      ; Take selected option
+    move.b  (Option).w, d1
+    
+    move.b  (a0,d1.w), (Option).w       ; Take the corresponding ID from the
+                                          ; look-up table and make it the new
+                                          ; selected option.
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; Look-up tables indicating which option will be selected next for each possible
+; D-pad direction.
+;*******************************************************************************
+
+CursorUpTable:
+    dc.b    UI_OPTION_SSGEG+0           ; UI_OPTION_MUL+0
+    dc.b    UI_OPTION_SSGEG+1           ; UI_OPTION_MUL+1
+    dc.b    UI_OPTION_SSGEG+2           ; UI_OPTION_MUL+2
+    dc.b    UI_OPTION_SSGEG+3           ; UI_OPTION_MUL+3
+    
+    dc.b    UI_OPTION_MUL+0             ; UI_OPTION_DT+0
+    dc.b    UI_OPTION_MUL+1             ; UI_OPTION_DT+1
+    dc.b    UI_OPTION_MUL+2             ; UI_OPTION_DT+2
+    dc.b    UI_OPTION_MUL+3             ; UI_OPTION_DT+3
+    
+    dc.b    UI_OPTION_DT+0              ; UI_OPTION_AM+0
+    dc.b    UI_OPTION_DT+1              ; UI_OPTION_AM+1
+    dc.b    UI_OPTION_DT+2              ; UI_OPTION_AM+2
+    dc.b    UI_OPTION_DT+3              ; UI_OPTION_AM+3
+    
+    dc.b    UI_OPTION_AM+0              ; UI_OPTION_TL+0
+    dc.b    UI_OPTION_AM+1              ; UI_OPTION_TL+1
+    dc.b    UI_OPTION_AM+2              ; UI_OPTION_TL+2
+    dc.b    UI_OPTION_AM+3              ; UI_OPTION_TL+3
+    
+    dc.b    UI_OPTION_TL+0              ; UI_OPTION_SL+0
+    dc.b    UI_OPTION_TL+1              ; UI_OPTION_SL+1
+    dc.b    UI_OPTION_TL+2              ; UI_OPTION_SL+2
+    dc.b    UI_OPTION_TL+3              ; UI_OPTION_SL+3
+    
+    dc.b    UI_OPTION_SL+0              ; UI_OPTION_AR+0
+    dc.b    UI_OPTION_SL+1              ; UI_OPTION_AR+1
+    dc.b    UI_OPTION_SL+2              ; UI_OPTION_AR+2
+    dc.b    UI_OPTION_SL+3              ; UI_OPTION_AR+3
+    
+    dc.b    UI_OPTION_AR+0              ; UI_OPTION_DR+0
+    dc.b    UI_OPTION_AR+1              ; UI_OPTION_DR+1
+    dc.b    UI_OPTION_AR+2              ; UI_OPTION_DR+2
+    dc.b    UI_OPTION_AR+3              ; UI_OPTION_DR+3
+    
+    dc.b    UI_OPTION_DR+0              ; UI_OPTION_SR+0
+    dc.b    UI_OPTION_DR+1              ; UI_OPTION_SR+1
+    dc.b    UI_OPTION_DR+2              ; UI_OPTION_SR+2
+    dc.b    UI_OPTION_DR+3              ; UI_OPTION_SR+3
+    
+    dc.b    UI_OPTION_SR+0              ; UI_OPTION_RR+0
+    dc.b    UI_OPTION_SR+1              ; UI_OPTION_RR+1
+    dc.b    UI_OPTION_SR+2              ; UI_OPTION_RR+2
+    dc.b    UI_OPTION_SR+3              ; UI_OPTION_RR+3
+    
+    dc.b    UI_OPTION_RR+0              ; UI_OPTION_KS+0
+    dc.b    UI_OPTION_RR+1              ; UI_OPTION_KS+1
+    dc.b    UI_OPTION_RR+2              ; UI_OPTION_KS+2
+    dc.b    UI_OPTION_RR+3              ; UI_OPTION_KS+3
+    
+    dc.b    UI_OPTION_KS+0              ; UI_OPTION_SSGEG+0
+    dc.b    UI_OPTION_KS+1              ; UI_OPTION_SSGEG+1
+    dc.b    UI_OPTION_KS+2              ; UI_OPTION_SSGEG+2
+    dc.b    UI_OPTION_KS+3              ; UI_OPTION_SSGEG+3
+    
+    dc.b    UI_OPTION_AMS               ; UI_OPTION_FEEDBACK
+    dc.b    UI_OPTION_FEEDBACK          ; UI_OPTION_ALGORITHM
+    
+    dc.b    UI_OPTION_ALGORITHM         ; UI_OPTION_NOTE
+    dc.b    UI_OPTION_NOTE              ; UI_OPTION_LFO
+    dc.b    UI_OPTION_LFO               ; UI_OPTION_PMS
+    dc.b    UI_OPTION_PMS               ; UI_OPTION_AMS
+
+;-------------------------------------------------------------------------------
+
+CursorDownTable:
+    dc.b    UI_OPTION_DT+0              ; UI_OPTION_MUL+0
+    dc.b    UI_OPTION_DT+1              ; UI_OPTION_MUL+1
+    dc.b    UI_OPTION_DT+2              ; UI_OPTION_MUL+2
+    dc.b    UI_OPTION_DT+3              ; UI_OPTION_MUL+3
+    
+    dc.b    UI_OPTION_AM+0              ; UI_OPTION_DT+0
+    dc.b    UI_OPTION_AM+1              ; UI_OPTION_DT+1
+    dc.b    UI_OPTION_AM+2              ; UI_OPTION_DT+2
+    dc.b    UI_OPTION_AM+3              ; UI_OPTION_DT+3
+    
+    dc.b    UI_OPTION_TL+0              ; UI_OPTION_AM+0
+    dc.b    UI_OPTION_TL+1              ; UI_OPTION_AM+1
+    dc.b    UI_OPTION_TL+2              ; UI_OPTION_AM+2
+    dc.b    UI_OPTION_TL+3              ; UI_OPTION_AM+3
+    
+    dc.b    UI_OPTION_SL+0              ; UI_OPTION_TL+0
+    dc.b    UI_OPTION_SL+1              ; UI_OPTION_TL+1
+    dc.b    UI_OPTION_SL+2              ; UI_OPTION_TL+2
+    dc.b    UI_OPTION_SL+3              ; UI_OPTION_TL+3
+    
+    dc.b    UI_OPTION_AR+0              ; UI_OPTION_SL+0
+    dc.b    UI_OPTION_AR+1              ; UI_OPTION_SL+1
+    dc.b    UI_OPTION_AR+2              ; UI_OPTION_SL+2
+    dc.b    UI_OPTION_AR+3              ; UI_OPTION_SL+3
+    
+    dc.b    UI_OPTION_DR+0              ; UI_OPTION_AR+0
+    dc.b    UI_OPTION_DR+1              ; UI_OPTION_AR+1
+    dc.b    UI_OPTION_DR+2              ; UI_OPTION_AR+2
+    dc.b    UI_OPTION_DR+3              ; UI_OPTION_AR+3
+    
+    dc.b    UI_OPTION_SR+0              ; UI_OPTION_DR+0
+    dc.b    UI_OPTION_SR+1              ; UI_OPTION_DR+1
+    dc.b    UI_OPTION_SR+2              ; UI_OPTION_DR+2
+    dc.b    UI_OPTION_SR+3              ; UI_OPTION_DR+3
+    
+    dc.b    UI_OPTION_RR+0              ; UI_OPTION_SR+0
+    dc.b    UI_OPTION_RR+1              ; UI_OPTION_SR+1
+    dc.b    UI_OPTION_RR+2              ; UI_OPTION_SR+2
+    dc.b    UI_OPTION_RR+3              ; UI_OPTION_SR+3
+    
+    dc.b    UI_OPTION_KS+0              ; UI_OPTION_RR+0
+    dc.b    UI_OPTION_KS+1              ; UI_OPTION_RR+1
+    dc.b    UI_OPTION_KS+2              ; UI_OPTION_RR+2
+    dc.b    UI_OPTION_KS+3              ; UI_OPTION_RR+3
+    
+    dc.b    UI_OPTION_SSGEG+0           ; UI_OPTION_KS+0
+    dc.b    UI_OPTION_SSGEG+1           ; UI_OPTION_KS+1
+    dc.b    UI_OPTION_SSGEG+2           ; UI_OPTION_KS+2
+    dc.b    UI_OPTION_SSGEG+3           ; UI_OPTION_KS+3
+    
+    dc.b    UI_OPTION_MUL+0             ; UI_OPTION_SSGEG+0
+    dc.b    UI_OPTION_MUL+1             ; UI_OPTION_SSGEG+1
+    dc.b    UI_OPTION_MUL+2             ; UI_OPTION_SSGEG+2
+    dc.b    UI_OPTION_MUL+3             ; UI_OPTION_SSGEG+3
+    
+    dc.b    UI_OPTION_ALGORITHM         ; UI_OPTION_FEEDBACK
+    dc.b    UI_OPTION_NOTE              ; UI_OPTION_ALGORITHM
+    
+    dc.b    UI_OPTION_LFO               ; UI_OPTION_NOTE
+    dc.b    UI_OPTION_PMS               ; UI_OPTION_LFO
+    dc.b    UI_OPTION_AMS               ; UI_OPTION_PMS
+    dc.b    UI_OPTION_FEEDBACK          ; UI_OPTION_AMS
+
+;-------------------------------------------------------------------------------
+
+CursorLeftTable:
+    dc.b    UI_OPTION_FEEDBACK          ; UI_OPTION_MUL+0
+    dc.b    UI_OPTION_MUL+0             ; UI_OPTION_MUL+1
+    dc.b    UI_OPTION_MUL+1             ; UI_OPTION_MUL+2
+    dc.b    UI_OPTION_MUL+2             ; UI_OPTION_MUL+3
+    
+    dc.b    UI_OPTION_ALGORITHM         ; UI_OPTION_DT+0
+    dc.b    UI_OPTION_DT+0              ; UI_OPTION_DT+1
+    dc.b    UI_OPTION_DT+1              ; UI_OPTION_DT+2
+    dc.b    UI_OPTION_DT+2              ; UI_OPTION_DT+3
+    
+    dc.b    UI_OPTION_ALGORITHM         ; UI_OPTION_AM+0
+    dc.b    UI_OPTION_AM+0              ; UI_OPTION_AM+1
+    dc.b    UI_OPTION_AM+1              ; UI_OPTION_AM+2
+    dc.b    UI_OPTION_AM+2              ; UI_OPTION_AM+3
+    
+    dc.b    UI_OPTION_NOTE              ; UI_OPTION_TL+0
+    dc.b    UI_OPTION_TL+0              ; UI_OPTION_TL+1
+    dc.b    UI_OPTION_TL+1              ; UI_OPTION_TL+2
+    dc.b    UI_OPTION_TL+2              ; UI_OPTION_TL+3
+    
+    dc.b    UI_OPTION_NOTE              ; UI_OPTION_SL+0
+    dc.b    UI_OPTION_SL+0              ; UI_OPTION_SL+1
+    dc.b    UI_OPTION_SL+1              ; UI_OPTION_SL+2
+    dc.b    UI_OPTION_SL+2              ; UI_OPTION_SL+3
+    
+    dc.b    UI_OPTION_NOTE              ; UI_OPTION_AR+0
+    dc.b    UI_OPTION_AR+0              ; UI_OPTION_AR+1
+    dc.b    UI_OPTION_AR+1              ; UI_OPTION_AR+2
+    dc.b    UI_OPTION_AR+2              ; UI_OPTION_AR+3
+    
+    dc.b    UI_OPTION_LFO               ; UI_OPTION_DR+0
+    dc.b    UI_OPTION_DR+0              ; UI_OPTION_DR+1
+    dc.b    UI_OPTION_DR+1              ; UI_OPTION_DR+2
+    dc.b    UI_OPTION_DR+2              ; UI_OPTION_DR+3
+    
+    dc.b    UI_OPTION_PMS               ; UI_OPTION_SR+0
+    dc.b    UI_OPTION_SR+0              ; UI_OPTION_SR+1
+    dc.b    UI_OPTION_SR+1              ; UI_OPTION_SR+2
+    dc.b    UI_OPTION_SR+2              ; UI_OPTION_SR+3
+    
+    dc.b    UI_OPTION_AMS               ; UI_OPTION_RR+0
+    dc.b    UI_OPTION_RR+0              ; UI_OPTION_RR+1
+    dc.b    UI_OPTION_RR+1              ; UI_OPTION_RR+2
+    dc.b    UI_OPTION_RR+2              ; UI_OPTION_RR+3
+    
+    dc.b    UI_OPTION_AMS               ; UI_OPTION_KS+0
+    dc.b    UI_OPTION_KS+0              ; UI_OPTION_KS+1
+    dc.b    UI_OPTION_KS+1              ; UI_OPTION_KS+2
+    dc.b    UI_OPTION_KS+2              ; UI_OPTION_KS+3
+    
+    dc.b    UI_OPTION_AMS               ; UI_OPTION_SSGEG+0
+    dc.b    UI_OPTION_SSGEG+0           ; UI_OPTION_SSGEG+1
+    dc.b    UI_OPTION_SSGEG+1           ; UI_OPTION_SSGEG+2
+    dc.b    UI_OPTION_SSGEG+2           ; UI_OPTION_SSGEG+3
+    
+    dc.b    UI_OPTION_MUL+3             ; UI_FEEDBACK
+    dc.b    UI_OPTION_DT+3              ; UI_ALGORITHM
+    
+    dc.b    UI_OPTION_AR+3              ; UI_OPTION_NOTE
+    dc.b    UI_OPTION_DR+3              ; UI_OPTION_LFO
+    dc.b    UI_OPTION_SR+3              ; UI_OPTION_PMS
+    dc.b    UI_OPTION_RR+3              ; UI_OPTION_AMS
+
+;-------------------------------------------------------------------------------
+
+CursorRightTable:
+    dc.b    UI_OPTION_MUL+1             ; UI_OPTION_MUL+0
+    dc.b    UI_OPTION_MUL+2             ; UI_OPTION_MUL+1
+    dc.b    UI_OPTION_MUL+3             ; UI_OPTION_MUL+2
+    dc.b    UI_OPTION_FEEDBACK          ; UI_OPTION_MUL+3
+    
+    dc.b    UI_OPTION_DT+1              ; UI_OPTION_DT+0
+    dc.b    UI_OPTION_DT+2              ; UI_OPTION_DT+1
+    dc.b    UI_OPTION_DT+3              ; UI_OPTION_DT+2
+    dc.b    UI_OPTION_ALGORITHM         ; UI_OPTION_DT+3
+    
+    dc.b    UI_OPTION_AM+1              ; UI_OPTION_AM+0
+    dc.b    UI_OPTION_AM+2              ; UI_OPTION_AM+1
+    dc.b    UI_OPTION_AM+3              ; UI_OPTION_AM+2
+    dc.b    UI_OPTION_ALGORITHM         ; UI_OPTION_AM+3
+    
+    dc.b    UI_OPTION_TL+1              ; UI_OPTION_TL+0
+    dc.b    UI_OPTION_TL+2              ; UI_OPTION_TL+1
+    dc.b    UI_OPTION_TL+3              ; UI_OPTION_TL+2
+    dc.b    UI_OPTION_NOTE              ; UI_OPTION_TL+3
+    
+    dc.b    UI_OPTION_SL+1              ; UI_OPTION_SL+0
+    dc.b    UI_OPTION_SL+2              ; UI_OPTION_SL+1
+    dc.b    UI_OPTION_SL+3              ; UI_OPTION_SL+2
+    dc.b    UI_OPTION_NOTE              ; UI_OPTION_SL+3
+    
+    dc.b    UI_OPTION_AR+1              ; UI_OPTION_AR+0
+    dc.b    UI_OPTION_AR+2              ; UI_OPTION_AR+1
+    dc.b    UI_OPTION_AR+3              ; UI_OPTION_AR+2
+    dc.b    UI_OPTION_NOTE              ; UI_OPTION_AR+3
+    
+    dc.b    UI_OPTION_DR+1              ; UI_OPTION_DR+0
+    dc.b    UI_OPTION_DR+2              ; UI_OPTION_DR+1
+    dc.b    UI_OPTION_DR+3              ; UI_OPTION_DR+2
+    dc.b    UI_OPTION_LFO               ; UI_OPTION_DR+3
+    
+    dc.b    UI_OPTION_SR+1              ; UI_OPTION_SR+0
+    dc.b    UI_OPTION_SR+2              ; UI_OPTION_SR+1
+    dc.b    UI_OPTION_SR+3              ; UI_OPTION_SR+2
+    dc.b    UI_OPTION_PMS               ; UI_OPTION_SR+3
+    
+    dc.b    UI_OPTION_RR+1              ; UI_OPTION_RR+0
+    dc.b    UI_OPTION_RR+2              ; UI_OPTION_RR+1
+    dc.b    UI_OPTION_RR+3              ; UI_OPTION_RR+2
+    dc.b    UI_OPTION_AMS               ; UI_OPTION_RR+3
+    
+    dc.b    UI_OPTION_KS+1              ; UI_OPTION_KS+0
+    dc.b    UI_OPTION_KS+2              ; UI_OPTION_KS+1
+    dc.b    UI_OPTION_KS+3              ; UI_OPTION_KS+2
+    dc.b    UI_OPTION_AMS               ; UI_OPTION_KS+3
+    
+    dc.b    UI_OPTION_SSGEG+1           ; UI_OPTION_SSGEG+0
+    dc.b    UI_OPTION_SSGEG+2           ; UI_OPTION_SSGEG+1
+    dc.b    UI_OPTION_SSGEG+3           ; UI_OPTION_SSGEG+2
+    dc.b    UI_OPTION_AMS               ; UI_OPTION_SSGEG+3
+    
+    dc.b    UI_OPTION_MUL+0             ; UI_FEEDBACK
+    dc.b    UI_OPTION_DT+0              ; UI_ALGORITHM
+    
+    dc.b    UI_OPTION_AR+0              ; UI_OPTION_NOTE
+    dc.b    UI_OPTION_DR+0              ; UI_OPTION_LFO
+    dc.b    UI_OPTION_SR+0              ; UI_OPTION_PMS
+    dc.b    UI_OPTION_RR+0              ; UI_OPTION_AMS
+
+;*******************************************************************************
+; DrawCursor
+; Draws the cursor sprite.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DrawCursor:
+    move.w  #VramCursor, d2             ; Cursor tile ID
+    
+    moveq   #0, d7                      ; Get current option
+    move.b  (Option).w, d7
+    
+    move.w  d7, d0                      ; Get position for current option
+    lsl.w   #2, d0
+    lea     @Position(pc), a0
+    lea     (a0,d0.w), a0
+    move.w  (a0)+, d0
+    move.w  (a0)+, d1
+    
+    cmpi.b  #UI_OPTION_FEEDBACK, d7     ; Feedback and algorithm use a smaller
+    beq.s   @SmallCursor                  ; cursor
+    cmpi.b  #UI_OPTION_ALGORITHM, d7
+    beq.s   @SmallCursor
+    
+    moveq   #%1101, d3                  ; Draw a normal size cursor
+    bra     AddSprite
+
+;-------------------------------------------------------------------------------
+
+@SmallCursor:
+    moveq   #%0101, d3                  ; Draw left half
+    bsr     AddSprite
+    
+    addq.w  #8, d0                      ; Draw right half
+    ori.w   #$800, d2
+    bra     AddSprite
+
+;-------------------------------------------------------------------------------
+; Cursor position for every possible option
+;-------------------------------------------------------------------------------
+
+@Position:
+    dc.w    8*UI_S1_X+4, 8*UI_MUL_Y             ; UI_OPTION_MUL+0
+    dc.w    8*UI_S2_X+4, 8*UI_MUL_Y             ; UI_OPTION_MUL+1
+    dc.w    8*UI_S3_X+4, 8*UI_MUL_Y             ; UI_OPTION_MUL+2
+    dc.w    8*UI_S4_X+4, 8*UI_MUL_Y             ; UI_OPTION_MUL+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_DT_Y              ; UI_OPTION_DT+0
+    dc.w    8*UI_S2_X+4, 8*UI_DT_Y              ; UI_OPTION_DT+1
+    dc.w    8*UI_S3_X+4, 8*UI_DT_Y              ; UI_OPTION_DT+2
+    dc.w    8*UI_S4_X+4, 8*UI_DT_Y              ; UI_OPTION_DT+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_AM_Y              ; UI_OPTION_AM+0
+    dc.w    8*UI_S2_X+4, 8*UI_AM_Y              ; UI_OPTION_AM+1
+    dc.w    8*UI_S3_X+4, 8*UI_AM_Y              ; UI_OPTION_AM+2
+    dc.w    8*UI_S4_X+4, 8*UI_AM_Y              ; UI_OPTION_AM+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_TL_Y              ; UI_OPTION_TL+0
+    dc.w    8*UI_S2_X+4, 8*UI_TL_Y              ; UI_OPTION_TL+1
+    dc.w    8*UI_S3_X+4, 8*UI_TL_Y              ; UI_OPTION_TL+2
+    dc.w    8*UI_S4_X+4, 8*UI_TL_Y              ; UI_OPTION_TL+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_SL_Y              ; UI_OPTION_SL+0
+    dc.w    8*UI_S2_X+4, 8*UI_SL_Y              ; UI_OPTION_SL+1
+    dc.w    8*UI_S3_X+4, 8*UI_SL_Y              ; UI_OPTION_SL+2
+    dc.w    8*UI_S4_X+4, 8*UI_SL_Y              ; UI_OPTION_SL+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_AR_Y              ; UI_OPTION_AR+0
+    dc.w    8*UI_S2_X+4, 8*UI_AR_Y              ; UI_OPTION_AR+1
+    dc.w    8*UI_S3_X+4, 8*UI_AR_Y              ; UI_OPTION_AR+2
+    dc.w    8*UI_S4_X+4, 8*UI_AR_Y              ; UI_OPTION_AR+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_DR_Y              ; UI_OPTION_DR+0
+    dc.w    8*UI_S2_X+4, 8*UI_DR_Y              ; UI_OPTION_DR+1
+    dc.w    8*UI_S3_X+4, 8*UI_DR_Y              ; UI_OPTION_DR+2
+    dc.w    8*UI_S4_X+4, 8*UI_DR_Y              ; UI_OPTION_DR+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_SR_Y              ; UI_OPTION_SR+0
+    dc.w    8*UI_S2_X+4, 8*UI_SR_Y              ; UI_OPTION_SR+1
+    dc.w    8*UI_S3_X+4, 8*UI_SR_Y              ; UI_OPTION_SR+2
+    dc.w    8*UI_S4_X+4, 8*UI_SR_Y              ; UI_OPTION_SR+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_RR_Y              ; UI_OPTION_RR+0
+    dc.w    8*UI_S2_X+4, 8*UI_RR_Y              ; UI_OPTION_RR+1
+    dc.w    8*UI_S3_X+4, 8*UI_RR_Y              ; UI_OPTION_RR+2
+    dc.w    8*UI_S4_X+4, 8*UI_RR_Y              ; UI_OPTION_RR+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_KS_Y              ; UI_OPTION_KS+0
+    dc.w    8*UI_S2_X+4, 8*UI_KS_Y              ; UI_OPTION_KS+1
+    dc.w    8*UI_S3_X+4, 8*UI_KS_Y              ; UI_OPTION_KS+2
+    dc.w    8*UI_S4_X+4, 8*UI_KS_Y              ; UI_OPTION_KS+3
+    
+    dc.w    8*UI_S1_X+4, 8*UI_SSGEG_Y           ; UI_OPTION_SSGEG+0
+    dc.w    8*UI_S2_X+4, 8*UI_SSGEG_Y           ; UI_OPTION_SSGEG+1
+    dc.w    8*UI_S3_X+4, 8*UI_SSGEG_Y           ; UI_OPTION_SSGEG+2
+    dc.w    8*UI_S4_X+4, 8*UI_SSGEG_Y           ; UI_OPTION_SSGEG+3
+    
+    dc.w    8*UI_FEEDBACK_X2+4, 8*UI_FEEDBACK_Y2    ; UI_FEEDBACK
+    dc.w    8*UI_ALGORITHM_X2+4, 8*UI_ALGORITHM_Y2  ; UI_ALGORITHM
+    
+    dc.w    8*UI_NOTE_X2+4, 8*UI_NOTE_Y         ; UI_OPTION_NOTE
+    dc.w    8*UI_LFO_X2+4, 8*UI_LFO_Y           ; UI_OPTION_LFO
+    dc.w    8*UI_PMS_X2+4, 8*UI_PMS_Y           ; UI_OPTION_PMS
+    dc.w    8*UI_AMS_X2+4, 8*UI_AMS_Y           ; UI_OPTION_AMS

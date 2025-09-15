@@ -1,0 +1,530 @@
+;*******************************************************************************
+; Position of everything on screen.
+;*******************************************************************************
+
+                    rsset 2
+UI_MUL_X:           rs.b 0              ; X of "MUL" label
+UI_SSGEG_X:         rs.b 0              ; X of "SSG" label
+                    rs.b 1
+UI_DT_X:            rs.b 0              ; X of "DT" label
+UI_AM_X:            rs.b 0              ; X of "AM" label
+UI_TL_X:            rs.b 0              ; X of "TL" label
+UI_SL_X:            rs.b 0              ; X of "SL" label
+UI_AR_X:            rs.b 0              ; X of "AR" label
+UI_DR_X:            rs.b 0              ; X of "DR" label
+UI_SR_X:            rs.b 0              ; X of "SR" label
+UI_RR_X:            rs.b 0              ; X of "RR" label
+UI_KS_X:            rs.b 0              ; X of "KS" label
+                    rs.b 2
+UI_S1_X:            rs.b 5              ; X of "S1" column
+UI_S2_X:            rs.b 5              ; X of "S2" column
+UI_S3_X:            rs.b 5              ; X of "S3" column
+UI_S4_X:            rs.b 5              ; X of "S4" column
+                    rs.b 1
+UI_ALGORITHM_X1:    rs.b 1              ; X of "ALGORITHM" label
+UI_FEEDBACK_X1:     rs.b 8              ; X of "FEEDBACK" label
+UI_FEEDBACK_X2:     rs.b 0              ; X of "FEEDBACK" field
+UI_ALGORITHM_X2:    rs.b 0              ; X of "ALGORITHM" field
+
+                    rsset 1
+UI_SLOT_Y:          rs.b 1              ; Y of "S1"-"S4" labels
+UI_FEEDBACK_Y2:     rs.b 0              ; Y of "FEEDBACK" field
+UI_MUL_Y:           rs.b 2              ; Y of "MUL" row
+UI_ALGORITHM_Y2:    rs.b 0              ; Y of "ALGORITHM" field
+UI_DT_Y:            rs.b 2              ; Y of "DT" row
+UI_AM_Y:            rs.b 2              ; Y of "AM" row
+                    rs.b 1
+UI_TL_Y:            rs.b 2              ; Y of "TL" row
+UI_SL_Y:            rs.b 2              ; Y of "SL" row
+                    rs.b 1
+UI_AR_Y:            rs.b 2              ; Y of "AR" row
+UI_DR_Y:            rs.b 2              ; Y of "DR" row
+UI_SR_Y:            rs.b 2              ; Y of "SR" row
+UI_RR_Y:            rs.b 2              ; Y of "RR" row
+                    rs.b 1
+UI_KS_Y:            rs.b 2              ; Y of "KS" row
+UI_SSGEG_Y:         rs.b 2              ; Y of "SSG" row
+
+UI_FEEDBACK_Y1:     equ UI_FEEDBACK_Y2+1    ; Y of "FEEDBACK" label
+UI_ALGORITHM_Y1:    equ UI_ALGORITHM_Y2+1   ; Y of "ALGORITHM" label
+
+UI_ALGOCHART_X1:    equ UI_ALGORITHM_X1+3   ; X of algorithm chart (w/o frame)
+UI_ALGOCHART_Y1:    equ UI_ALGORITHM_Y2+3   ; Y of algorithm chart (w/o frame)
+UI_ALGOCHART_W1:    equ 8               ; Width of algorithm chart (w/o frame)
+UI_ALGOCHART_H1:    equ 4               ; Height of algorithm chart (w/o frame)
+
+UI_ALGOCHART_X2:    equ UI_ALGOCHART_X1-2   ; X of algorithm chart (with frame)
+UI_ALGOCHART_Y2:    equ UI_ALGOCHART_Y1-1   ; Y of algorithm chart (with frame)
+UI_ALGOCHART_W2:    equ UI_ALGOCHART_W1+4   ; Width of algo. chart (with frame)
+UI_ALGOCHART_H2:    equ UI_ALGOCHART_H1+2   ; Height of algo. chart (with frame)
+
+                    rsset SCREEN_TW-11
+UI_NOTE_X1:         rs.b 0              ; X of "NOTE" label
+                    rs.b 1
+UI_LFO_X1:          rs.b 0              ; X of "LFO" label
+UI_PMS_X1:          rs.b 0              ; X of "PMS" label
+UI_AMS_X1:          rs.b 0              ; X of "AMS" label
+                    rs.b 3
+UI_NOTE_X2:         rs.b 0              ; X of "NOTE" field
+UI_LFO_X2:          rs.b 0              ; X of "LFO" field
+UI_PMS_X2:          rs.b 0              ; X of "PMS" field
+UI_AMS_X2:          rs.b 0              ; X of "AMS" field
+
+                    rsset UI_AR_Y-1
+UI_NOTE_Y:          rs.b 2              ; Y of "NOTE" row
+                    rs.b 1
+UI_LFO_Y:           rs.b 2              ; Y of "LFO" row
+UI_PMS_Y:           rs.b 2              ; Y of "PMS" row
+UI_AMS_Y:           rs.b 2              ; Y of "AMS" row
+
+UI_HELP_X:          equ SCREEN_TW-14    ; X of instructions
+                    rsset SCREEN_TH-4
+UI_HELP_Y1:         rs.b 1              ; Y of 1st line of instructions
+UI_HELP_Y2:         rs.b 1              ; Y of 2nd line of instructions
+UI_HELP_Y3:         rs.b 1              ; Y of 3rd line of instructions
+
+;*******************************************************************************
+; WriteAllLabels
+; Writes all the labels in the user interface.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+WriteAllLabels:
+    lea     @TextTable(pc), a0          ; Pointer to all text
+    lea     @PositionTable(pc), a6      ; Pointer to all positions
+    
+    moveq   #@NUM_LABELS-1, d7          ; Loop through all labels
+@Loop:
+    move.w  (a6)+, d0                   ; Get VRAM address
+    bsr     WriteLabel                  ; Write the label
+    dbf     d7, @Loop                   ; Go to next label
+    
+    rts                                 ; End of subroutine
+
+;-------------------------------------------------------------------------------
+; Text for every label
+;-------------------------------------------------------------------------------
+
+@TextTable:
+    dc.b    "S1",0, "S2",0, "S3",0, "S4",0
+    dc.b    "MUL",0, "DT",0, "AM",0
+    dc.b    "TL",0, "SL",0
+    dc.b    "AR",0, "DR",0, "SR",0, "RR",0
+    dc.b    "KS",0, "SSG",0
+    dc.b    "FEEDBACK",0, "ALGORITHM",0
+    dc.b    "NOTE",0, "LFO",0, "PMS",0, "AMS",0
+    
+    dc.b    "  A/C EDIT",0
+    dc.b    " ",$1C,$1D,$1E,$1F," SELECT",0
+    dc.b    "    B PLAY",0
+    even
+
+;-------------------------------------------------------------------------------
+; Position for every label
+;-------------------------------------------------------------------------------
+
+@PositionTable:
+    DataXYAddrA UI_S1_X+1, UI_SLOT_Y
+    DataXYAddrA UI_S2_X+1, UI_SLOT_Y
+    DataXYAddrA UI_S3_X+1, UI_SLOT_Y
+    DataXYAddrA UI_S4_X+1, UI_SLOT_Y
+    
+    DataXYAddrA UI_MUL_X, UI_MUL_Y+1
+    DataXYAddrA UI_DT_X, UI_DT_Y+1
+    DataXYAddrA UI_AM_X, UI_AM_Y+1
+    
+    DataXYAddrA UI_TL_X, UI_TL_Y+1
+    DataXYAddrA UI_SL_X, UI_SL_Y+1
+    
+    DataXYAddrA UI_AR_X, UI_AR_Y+1
+    DataXYAddrA UI_DR_X, UI_DR_Y+1
+    DataXYAddrA UI_SR_X, UI_SR_Y+1
+    DataXYAddrA UI_RR_X, UI_RR_Y+1
+    
+    DataXYAddrA UI_KS_X, UI_KS_Y+1
+    DataXYAddrA UI_SSGEG_X, UI_SSGEG_Y+1
+    
+    DataXYAddrA UI_FEEDBACK_X1, UI_FEEDBACK_Y1
+    DataXYAddrA UI_ALGORITHM_X1, UI_ALGORITHM_Y1
+    
+    DataXYAddrA UI_NOTE_X1, UI_NOTE_Y+1
+    DataXYAddrA UI_LFO_X1, UI_LFO_Y+1
+    DataXYAddrA UI_PMS_X1, UI_PMS_Y+1
+    DataXYAddrA UI_AMS_X1, UI_AMS_Y+1
+    
+    DataXYAddrA UI_HELP_X, UI_HELP_Y1
+    DataXYAddrA UI_HELP_X, UI_HELP_Y2
+    DataXYAddrA UI_HELP_X, UI_HELP_Y3
+
+@NUM_LABELS:    equ (*-@PositionTable)/2
+
+;*******************************************************************************
+; RefreshAll
+; Redraws all the fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAll:
+    bsr     RefreshAllMUL
+    bsr     RefreshAllDT
+    bsr     RefreshAllAM
+    bsr     RefreshAllTL
+    bsr     RefreshAllSL
+    bsr     RefreshAllAR
+    bsr     RefreshAllDR
+    bsr     RefreshAllSR
+    bsr     RefreshAllRR
+    bsr     RefreshAllKS
+    bsr     RefreshAllSsgEg
+    bsr     RefreshFeedback
+    bsr     RefreshAlgorithm
+    bsr     RefreshPitch
+    bsr     RefreshLfo
+    bsr     RefreshPms
+    bra     RefreshAms
+
+;*******************************************************************************
+; RefreshAllMUL
+; Redraws all the MUL fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllMUL:
+    lea     (SlotMUL).w, a5
+    lea     @Positions(pc), a6
+    bra     RefreshRowWithValues
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_MUL_Y
+    DataXYAddrA UI_S2_X, UI_MUL_Y
+    DataXYAddrA UI_S3_X, UI_MUL_Y
+    DataXYAddrA UI_S4_X, UI_MUL_Y
+
+;*******************************************************************************
+; RefreshAllDT
+; Redraws all the DT fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllDT:
+    lea     (SlotDT).w, a5
+    lea     @Positions(pc), a6
+    lea     Draw7SegDetune(pc), a4
+    bra     RefreshRowWithFunc
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_DT_Y
+    DataXYAddrA UI_S2_X, UI_DT_Y
+    DataXYAddrA UI_S3_X, UI_DT_Y
+    DataXYAddrA UI_S4_X, UI_DT_Y
+
+;*******************************************************************************
+; RefreshAllAM
+; Redraws all the AM fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllAM:
+    lea     (SlotAM).w, a5
+    lea     @Positions(pc), a6
+    lea     Draw7SegOnOff(pc), a4
+    bra     RefreshRowWithFunc
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_AM_Y
+    DataXYAddrA UI_S2_X, UI_AM_Y
+    DataXYAddrA UI_S3_X, UI_AM_Y
+    DataXYAddrA UI_S4_X, UI_AM_Y
+
+;*******************************************************************************
+; RefreshAllTL
+; Redraws all the TL fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllTL:
+    lea     (SlotTL).w, a5
+    lea     @Positions(pc), a6
+    bra     RefreshRowWithValues
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_TL_Y
+    DataXYAddrA UI_S2_X, UI_TL_Y
+    DataXYAddrA UI_S3_X, UI_TL_Y
+    DataXYAddrA UI_S4_X, UI_TL_Y
+
+;*******************************************************************************
+; RefreshAllSL
+; Redraws all the SL fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllSL:
+    lea     (SlotSL).w, a5
+    lea     @Positions(pc), a6
+    bra     RefreshRowWithValues
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_SL_Y
+    DataXYAddrA UI_S2_X, UI_SL_Y
+    DataXYAddrA UI_S3_X, UI_SL_Y
+    DataXYAddrA UI_S4_X, UI_SL_Y
+
+;*******************************************************************************
+; RefreshAllAR
+; Redraws all the AR fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllAR:
+    lea     (SlotAR).w, a5
+    lea     @Positions(pc), a6
+    bra     RefreshRowWithValues
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_AR_Y
+    DataXYAddrA UI_S2_X, UI_AR_Y
+    DataXYAddrA UI_S3_X, UI_AR_Y
+    DataXYAddrA UI_S4_X, UI_AR_Y
+
+;*******************************************************************************
+; RefreshAllDR
+; Redraws all the DR fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllDR:
+    lea     (SlotDR).w, a5
+    lea     @Positions(pc), a6
+    bra     RefreshRowWithValues
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_DR_Y
+    DataXYAddrA UI_S2_X, UI_DR_Y
+    DataXYAddrA UI_S3_X, UI_DR_Y
+    DataXYAddrA UI_S4_X, UI_DR_Y
+
+;*******************************************************************************
+; RefreshAllSR
+; Redraws all the SR fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllSR:
+    lea     (SlotSR).w, a5
+    lea     @Positions(pc), a6
+    bra     RefreshRowWithValues
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_SR_Y
+    DataXYAddrA UI_S2_X, UI_SR_Y
+    DataXYAddrA UI_S3_X, UI_SR_Y
+    DataXYAddrA UI_S4_X, UI_SR_Y
+
+;*******************************************************************************
+; RefreshAllRR
+; Redraws all the RR fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllRR:
+    lea     (SlotRR).w, a5
+    lea     @Positions(pc), a6
+    bra     RefreshRowWithValues
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_RR_Y
+    DataXYAddrA UI_S2_X, UI_RR_Y
+    DataXYAddrA UI_S3_X, UI_RR_Y
+    DataXYAddrA UI_S4_X, UI_RR_Y
+
+;*******************************************************************************
+; RefreshAllKS
+; Redraws all the KS fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllKS:
+    lea     (SlotKS).w, a5
+    lea     @Positions(pc), a6
+    bra     RefreshRowWithValues
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_KS_Y
+    DataXYAddrA UI_S2_X, UI_KS_Y
+    DataXYAddrA UI_S3_X, UI_KS_Y
+    DataXYAddrA UI_S4_X, UI_KS_Y
+
+;*******************************************************************************
+; RefreshAllSsgEg
+; Redraws all the SSG-EG fields.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAllSsgEg:
+    lea     (SlotSsgEg).w, a5
+    lea     @Positions(pc), a6
+    lea     Draw7SegSsgEg(pc), a4
+    bra     RefreshRowWithFunc
+
+;-------------------------------------------------------------------------------
+
+@Positions:
+    DataXYAddrA UI_S1_X, UI_SSGEG_Y
+    DataXYAddrA UI_S2_X, UI_SSGEG_Y
+    DataXYAddrA UI_S3_X, UI_SSGEG_Y
+    DataXYAddrA UI_S4_X, UI_SSGEG_Y
+
+;*******************************************************************************
+; RefreshRowWithValues
+; Redraws all of a given row that uses numbers.
+;-------------------------------------------------------------------------------
+; input a5.l .... pointer to all values
+; input a6.l .... pointer to all VRAM addresses
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshRowWithValues:
+    lea     Draw7SegValue(pc), a4
+    ; fallthrough to RefreshRowWithFunc...
+
+;*******************************************************************************
+; RefreshRowWithFunc
+; Redraws all of a given row using the passed subroutine.
+;-------------------------------------------------------------------------------
+; input a4.l .... pointer to drawing subroutine
+; input a5.l .... pointer to all values
+; input a6.l .... pointer to all VRAM addresses
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshRowWithFunc:
+    moveq   #NUM_SLOTS-1, d7
+@Loop:
+    move.w  (a6)+, d0
+    move.b  (a5)+, d1
+    jsr     (a4)
+    dbf     d7, @Loop
+    rts
+
+;*******************************************************************************
+; RefreshFeedback
+; Redraws the FEEDBACK value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshFeedback:
+    SetXYAddrA UI_FEEDBACK_X2, UI_FEEDBACK_Y2, d0
+    move.b  (Feedback).w, d1
+    bra     Draw7SegAlgoFeed
+
+;*******************************************************************************
+; RefreshAlgorithm
+; Redraws the ALGORITHM value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAlgorithm:
+    SetXYAddrA UI_ALGORITHM_X2, UI_ALGORITHM_Y2, d0     ; Show the algorithm
+    move.b  (Algorithm).w, d1                             ; number in its field
+    bsr     Draw7SegAlgoFeed
+    
+    moveq   #0, d0                      ; Get current algorithm
+    move.b  (Algorithm).w, d0
+    lsl.w   #6, d0                      ; Get pointer to the chart for this
+    lea     AlgoChartData(pc), a0         ; algorithm
+    lea     (a0,d0.w), a0
+    
+    moveq   #UI_ALGOCHART_X1, d0        ; Draw the chart
+    moveq   #UI_ALGOCHART_Y1, d1
+    moveq   #UI_ALGOCHART_W1, d2
+    moveq   #UI_ALGOCHART_H1, d3
+    bra     DrawTilemapA
+
+;*******************************************************************************
+; RefreshPitch
+; Redraws the selected pitch for the notes played.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshPitch:
+    SetXYAddrA UI_NOTE_X2, UI_NOTE_Y, d0
+    move.b  (Pitch).w, d1
+    bra     Draw7SegPitch
+
+;*******************************************************************************
+; RefreshLfo
+; Redraws the LFO value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshLfo:
+    SetXYAddrA UI_LFO_X2, UI_LFO_Y, d0  ; Set coordinates
+    move.b  (LfoValue).w, d1            ; Get current LFO value
+    bpl     Draw7SegValue               ; Draw it as a number if enabled
+    
+    moveq   #0, d1                      ; Otherwise draw it as "OFF"
+    bra     Draw7SegOnOff
+
+;*******************************************************************************
+; RefreshPms
+; Redraws the PMS value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshPms:
+    SetXYAddrA UI_PMS_X2, UI_PMS_Y, d0
+    move.b  (PmsValue).w, d1
+    bra     Draw7SegValue
+
+;*******************************************************************************
+; RefreshAms
+; Redraws the AMS value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+RefreshAms:
+    SetXYAddrA UI_AMS_X2, UI_AMS_Y, d0
+    move.b  (AmsValue).w, d1
+    bra     Draw7SegValue

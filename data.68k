@@ -1,0 +1,212 @@
+;*******************************************************************************
+; Instrument presets
+;*******************************************************************************
+
+Preset_Trumpet:         incbin  "presets/trumpet.eif"
+Preset_SnareDrum:       incbin  "presets/snare.eif"
+                        even
+
+;*******************************************************************************
+; Algorithm chart tilemaps
+;*******************************************************************************
+
+AlgoChartData:
+
+;--- Algorithm 0 --- S1 > S2 > S3 > S4 -----------------------------------------
+
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_S1+0, VramAlgo_S1+1, VramAlgo_S2+0, VramAlgo_S2+1
+    dc.w    VramAlgo_S3+0, VramAlgo_S3+1, VramAlgo_S4+0, VramAlgo_S4+1
+    dc.w    VramAlgo_S1+2, VramAlgo_S1+3, VramAlgo_S2+2, VramAlgo_S2+3
+    dc.w    VramAlgo_S3+2, VramAlgo_S3+3, VramAlgo_S4+2, VramAlgo_S4+3
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+
+;--- Algorithm 1 --- (S1 + S2) > S3 > S4 ---------------------------------------
+
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S1+0
+    dc.w    VramAlgo_S1Down, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_FromS1
+    dc.w    VramAlgo_S1Down|$1000, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_S2+0, VramAlgo_S2+1, VramAlgo_IntoS3
+    dc.w    VramAlgo_S3+1, VramAlgo_S4+0, VramAlgo_S4+1, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_S2+2, VramAlgo_S2+3, VramAlgo_S3+2
+    dc.w    VramAlgo_S3+3, VramAlgo_S4+2, VramAlgo_S4+3, VramAlgo_Bg
+
+;--- Algorithm 2 --- (S1 + (S2 > S3)) > S4 -------------------------------------
+
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_S1+0, VramAlgo_S1Down, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_FromS1, VramAlgo_S1Down|$1000, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_S2+0, VramAlgo_S2+1, VramAlgo_S3+0
+    dc.w    VramAlgo_S3+1, VramAlgo_IntoS4, VramAlgo_S4+1, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_S2+2, VramAlgo_S2+3, VramAlgo_S3+2
+    dc.w    VramAlgo_S3+3, VramAlgo_S4+2, VramAlgo_S4+3, VramAlgo_Bg
+
+;--- Algorithm 3 --- ((S1 > S2) + S3) > S4 -------------------------------------
+
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S1+0, VramAlgo_S1+1
+    dc.w    VramAlgo_S2+0, VramAlgo_S2Down+0, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S1+2, VramAlgo_S1+3
+    dc.w    VramAlgo_FromS2, VramAlgo_S2Down+1, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S3+0, VramAlgo_S3+1
+    dc.w    VramAlgo_IntoS4, VramAlgo_S4+1, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S3+2, VramAlgo_S3+3
+    dc.w    VramAlgo_S4+2, VramAlgo_S4+3, VramAlgo_Bg, VramAlgo_Bg
+
+;--- Algorithm 4 --- (S1 > S2) + (S3 > S4) -------------------------------------
+
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S1+0, VramAlgo_S1+1
+    dc.w    VramAlgo_S2+0, VramAlgo_S2+1, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S1+2, VramAlgo_S1+3
+    dc.w    VramAlgo_S2+2, VramAlgo_S2+3, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S3+0, VramAlgo_S3+1
+    dc.w    VramAlgo_S4+0, VramAlgo_S4+1, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S3+2, VramAlgo_S3+3
+    dc.w    VramAlgo_S4+2, VramAlgo_S4+3, VramAlgo_Bg, VramAlgo_Bg
+
+;--- Algorithm 5 --- (S1 > S2) + (S1 > S3) + (S1 > S4) -------------------------
+
+    dc.w    VramAlgo_S1+0, VramAlgo_S1Line, VramAlgo_HLine, VramAlgo_HLine
+    dc.w    VramAlgo_HLine, VramAlgo_HLine, VramAlgo_Corner+0, VramAlgo_Bg
+    dc.w    VramAlgo_FromS1, VramAlgo_S1Line|$1000, VramAlgo_HLine|$1000, VramAlgo_TJunct
+    dc.w    VramAlgo_HLine|$1000, VramAlgo_HLine|$1000, VramAlgo_Corner+1, VramAlgo_Bg
+    dc.w    VramAlgo_IntoS2, VramAlgo_S2+1, VramAlgo_Bg, VramAlgo_IntoS3
+    dc.w    VramAlgo_S3+1, VramAlgo_Bg, VramAlgo_IntoS4, VramAlgo_S4+1
+    dc.w    VramAlgo_S2+2, VramAlgo_S2+3, VramAlgo_Bg, VramAlgo_S3+2
+    dc.w    VramAlgo_S3+3, VramAlgo_Bg, VramAlgo_S4+2, VramAlgo_S4+3
+
+;--- Algorithm 6 --- (S1 > S2) + S3 + S4 ---------------------------------------
+
+    dc.w    VramAlgo_S1+0, VramAlgo_S1Down, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_FromS1, VramAlgo_S1Down|$1000, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_IntoS2, VramAlgo_S2+1, VramAlgo_Bg, VramAlgo_S3+0
+    dc.w    VramAlgo_S3+1, VramAlgo_Bg, VramAlgo_S4+0, VramAlgo_S4+1
+    dc.w    VramAlgo_S2+2, VramAlgo_S2+3, VramAlgo_Bg, VramAlgo_S3+2
+    dc.w    VramAlgo_S3+3, VramAlgo_Bg, VramAlgo_S4+2, VramAlgo_S4+3
+
+;--- Algorithm 7 --- S1 + S2 + S3 + S4 -----------------------------------------
+
+    dc.w    VramAlgo_S1+0, VramAlgo_S1+1, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_S3+0, VramAlgo_S3+1, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_S1+2, VramAlgo_S1+3, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_S3+2, VramAlgo_S3+3, VramAlgo_Bg, VramAlgo_Bg
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S2+0, VramAlgo_S2+1
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S4+0, VramAlgo_S4+1
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S2+2, VramAlgo_S2+3
+    dc.w    VramAlgo_Bg, VramAlgo_Bg, VramAlgo_S4+2, VramAlgo_S4+3
+
+;*******************************************************************************
+; Frame around the algorithm chart
+;*******************************************************************************
+
+AlgoChartFrame:
+    dc.w    VramAlgo_Frame+0
+    dcb.w   UI_ALGOCHART_W2-2, VramAlgo_Frame+1
+    dc.w    VramAlgo_Frame+2
+    
+    rept    UI_ALGOCHART_H2-2
+    dc.w    VramAlgo_Frame+3
+    dcb.w   UI_ALGOCHART_W2-2, VramAlgo_Frame+4
+    dc.w    VramAlgo_Frame+5
+    endr
+    
+    dc.w    VramAlgo_Frame+6
+    dcb.w   UI_ALGOCHART_W2-2, VramAlgo_Frame+7
+    dc.w    VramAlgo_Frame+8
+
+;*******************************************************************************
+; Palette data
+;*******************************************************************************
+
+Palette:
+    dc.w    $000,$000,$222,$444,$666,$888,$AAA,$CCC
+    dc.w    $EEE,$0A0,$0E0,$000,$000,$000,$000,$0E0
+
+;*******************************************************************************
+; Palette animation for the cursor
+;*******************************************************************************
+
+CursorColorData:
+    dc.w    $0E0,$0E2,$0E4,$0E6,$0E8,$0EA,$0EC,$0EE
+    dc.w    $0EE,$0EE,$0EC,$0EA,$0E8,$0E6,$0E4,$0E2
+    ;dc.w    $000,$020,$040,$060,$080,$0A0,$0C0,$0E0
+    ;dc.w    $0E0,$0E0,$0C0,$0A0,$080,$060,$040,$020
+
+;*******************************************************************************
+; All graphics data
+;*******************************************************************************
+
+Graphics:
+    incbin  "graphics/graphics.4bpp"
+
+NUM_TILES:  equ (*-Graphics)/$20
+
+;*******************************************************************************
+; Every tile ID
+;*******************************************************************************
+
+                        rsreset
+VramBg:                 rs.b 1          ; Background tile
+VramLabel:              rs.b 41         ; Font for labels
+
+Vram7Seg_Left:          rs.b 2          ; 7 segment display left side
+Vram7Seg_Bg:            rs.b 2          ; 7 segment display background
+Vram7Seg_Right:         rs.b 2          ; 7 segment display right side
+
+Vram7Seg_0:             rs.b 2          ; 7 segment "0"
+Vram7Seg_1:             rs.b 2          ; 7 segment "1"
+Vram7Seg_2:             rs.b 2          ; 7 segment "2"
+Vram7Seg_3:             rs.b 2          ; 7 segment "3"
+Vram7Seg_4:             rs.b 2          ; 7 segment "4"
+Vram7Seg_5:             rs.b 2          ; 7 segment "5"
+Vram7Seg_6:             rs.b 2          ; 7 segment "6"
+Vram7Seg_7:             rs.b 2          ; 7 segment "7"
+Vram7Seg_8:             rs.b 2          ; 7 segment "8"
+Vram7Seg_9:             rs.b 2          ; 7 segment "9"
+
+Vram7Seg_A:             rs.b 2          ; 7 segment "A"
+Vram7Seg_B:             rs.b 2          ; 7 segment "b"
+Vram7Seg_C:             rs.b 2          ; 7 segment "C"
+Vram7Seg_D:             rs.b 2          ; 7 segment "d"
+Vram7Seg_E:             rs.b 2          ; 7 segment "E"
+Vram7Seg_F:             rs.b 2          ; 7 segment "F"
+Vram7Seg_G:             rs.b 2          ; 7 segment "G"
+Vram7Seg_N:             rs.b 2          ; 7 segment "n"
+Vram7Seg_Dash:          rs.b 2          ; 7 segment "-" (note)
+Vram7Seg_Hash:          rs.b 2          ; 7 segment "#" (note)
+Vram7Seg_Plus:          rs.b 2          ; 7 segment "+" (detune)
+Vram7Seg_Minus:         rs.b 2          ; 7 segment "-" (detune)
+
+Vram7Seg_SsgEg_0:       rs.b 6          ; SSG-EG pattern #0
+Vram7Seg_SsgEg_1:       rs.b 6          ; SSG-EG pattern #1
+Vram7Seg_SsgEg_2:       rs.b 6          ; SSG-EG pattern #2
+Vram7Seg_SsgEg_3:       rs.b 6          ; SSG-EG pattern #3
+Vram7Seg_SsgEg_4:       rs.b 6          ; SSG-EG pattern #4
+Vram7Seg_SsgEg_5:       rs.b 6          ; SSG-EG pattern #5
+Vram7Seg_SsgEg_6:       rs.b 6          ; SSG-EG pattern #6
+Vram7Seg_SsgEg_7:       rs.b 6          ; SSG-EG pattern #7
+
+VramAlgo_S1:            rs.b 4          ; Chart: S1 block (base)
+VramAlgo_S2:            rs.b 4          ; Chart: S2 block (base)
+VramAlgo_S3:            rs.b 4          ; Chart: S3 block (base)
+VramAlgo_S4:            rs.b 4          ; Chart: S4 block (base)
+VramAlgo_FromS1:        rs.b 1          ; Chart: arrow down from S1
+VramAlgo_FromS2:        rs.b 1          ; Chart: arrow down from S2
+VramAlgo_Bg:            rs.b 1          ; Chart: empty space
+VramAlgo_IntoS2:        rs.b 1          ; Chart: arrow into S2
+VramAlgo_IntoS3:        rs.b 1          ; Chart: arrow into S3
+VramAlgo_IntoS4:        rs.b 1          ; Chart: arrow into S4
+VramAlgo_S1Down:        rs.b 1          ; Chart: S1 block without right arrow
+VramAlgo_S1Line:        rs.b 1          ; Chart: S1 block with line (no arrow)
+VramAlgo_S2Down:        rs.b 2          ; Chart: S2 block without right arrow
+VramAlgo_HLine:         rs.b 1          ; Chart: horizontal line
+VramAlgo_TJunct:        rs.b 1          ; Chart: T junction
+VramAlgo_Corner:        rs.b 2          ; Chart: corner
+VramAlgo_Frame:         rs.b 3*3        ; Frame around chart
+
+VramCursor:             rs.b 4*2        ; Cursor

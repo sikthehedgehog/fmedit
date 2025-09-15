@@ -1,0 +1,120 @@
+JOYREPEAT_TIME1:    equ 24              ; Interval between 1st and 2nd press
+JOYREPEAT_TIME2:    equ 4               ; Interval between further presses
+
+;*******************************************************************************
+; InitJoypad
+; Initializes the joypad.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+InitJoypad:
+    moveq   #$40, d0                    ; Initialize ports
+    move.b  d0, (IOCtrl1P)
+    move.b  d0, (IOData1P)
+    
+    lea     (JoyHold).w, a0             ; Reset joypad state
+    clr.l   (a0)+
+    clr.l   (a0)+
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; ReadJoypad
+; Reads the joypad buttons and updates the joypad state in RAM.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;-------------------------------------------------------------------------------
+; NOTE: do NOT call this more than once per frame! Otherwise 6-button joypads
+; will not work properly.
+;*******************************************************************************
+
+ReadJoypad:
+    lea     (IOData1P), a0              ; Pointer to joypad port
+    lea     (JoyHold).w, a1             ; Pointer to joypad state
+    
+    move.b  #$40, (a0)                  ; Read D-pad, B and C
+    move.l  d0, -(sp)
+    move.l  (sp)+, d0
+    move.b  (a0), d0
+    
+    move.b  #$00, (a0)                  ; Read A and Start
+    move.l  d0, -(sp)
+    move.l  (sp)+, d0
+    move.b  (a0), d1
+    
+    move.b  #$40, (a0)                  ; Set up third "read" step (which we'll
+                                          ; ignore but we need to do)
+    
+    andi.w  #$3F, d0                    ; Put all buttons together
+    andi.w  #$30, d1
+    lsl.w   #2, d1
+    or.w    d1, d0
+    
+    not.b   d0                          ; Joypad buttons are low logic, so we
+                                          ; need to invert them first
+    
+    move.b  #$00, (a0)                  ; Do the two remaining compatibility
+    move.l  d0, -(sp)                     ; "read" steps
+    move.l  (sp)+, d0
+    
+    move.b  #$40, (a0)
+    move.l  d0, -(sp)
+    move.l  (sp)+, d0
+    
+    move.b  #$00, (a0)                  ; Check for 6-button pad signature
+    move.l  d0, -(sp)
+    move.l  (sp)+, d0
+    moveq   #$0F, d1                    ; Is it 6-button? If not, skip the
+    and.b   (a0), d1                      ; following part
+    bne.s   @No6Button
+    
+    move.b  #$40, (a0)                  ; Read X, Y, Z and Mode
+    move.l  d0, -(sp)
+    move.l  (sp)+, d0
+    moveq   #$0F, d1
+    and.b   (a0), d1
+    
+    eori.w  #$0F, d1                    ; Also need to invert these buttons.
+    
+    lsl.w   #8, d1                      ; Put them together with the rest.
+    or.w    d1, d0
+    
+@No6Button:
+    move.w  (a1), d1                    ; Compare button presses with the last
+    eor.w   d0, d1                        ; frame so we can tell which buttons
+    and.w   d0, d1                        ; just went down now and update the
+    move.w  d0, (a1)+                     ; joypad state in RAM
+    move.w  d1, (a1)+
+    
+    beq.s   @NoNewPress                 ; If any buttons were actually just
+    move.w  d1, (a1)+                     ; pressed, record them for repeat
+    move.b  #JOYREPEAT_TIME1, (JoyRepeatTimer).w ; purposes and load the timer
+@NoNewPress:
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; DoJoypadRepeat
+; Simulates repeating button pressed when holding a joypad button long enough.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DoJoypadRepeat:
+    move.w  (JoyLastPress).w, d0        ; Are we still holding down the same
+    and.w   (JoyHold).w, d0               ; buttons we last pressed?
+    bne.s   @StillPressing
+    
+    clr.w   (JoyLastPress).w            ; Nope, cancel the press
+    rts                                 ; End of subroutine
+    
+@StillPressing:
+    subq.b  #1, (JoyRepeatTimer).w      ; Still waiting?
+    bne.s   @DoNothing
+    
+    move.w  (JoyLastPress).w, (JoyPress).w          ; Simulate another press
+    move.b  #JOYREPEAT_TIME2, (JoyRepeatTimer).w    ; Reload repeat timer
+    
+@DoNothing:
+    rts                                 ; End of subroutine

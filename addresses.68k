@@ -1,0 +1,19 @@
+;*******************************************************************************
+; Hardware port addresses
+;*******************************************************************************
+
+HwVersion:          equ $A10001         ; Console region and version
+TmssPort:           equ $A14000         ; Write here to disable TMSS
+
+VdpCtrl:            equ $C00004         ; VDP control port
+VdpData:            equ $C00000         ; VDP data port
+
+IOCtrl1P:           equ $A10009         ; 1P I/O control port
+IOData1P:           equ $A10003         ; 1P I/O data port
+
+YmAddr1:            equ $A04000         ; YM2612 1st bank address port
+YmData1:            equ $A04001         ; YM2612 1st bank data port
+YmAddr2:            equ $A04002         ; YM2612 2nd bank address port
+YmData2:            equ $A04003         ; YM2612 2nd bank data port
+Z80BusReq:          equ $A11100         ; Z80 bus request signal
+Z80Reset:           equ $A11200         ; Z80 reset signal

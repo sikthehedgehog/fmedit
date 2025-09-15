@@ -1,0 +1,79 @@
+;*******************************************************************************
+; RunEditor
+; The FM editor screen.
+;-------------------------------------------------------------------------------
+; NOTE: doesn't return.
+;*******************************************************************************
+
+RunEditor:
+    clr.b   (Option).w                  ; Default option selection
+    clr.b   (IsPlaying).w               ; Not playing any note yet
+    
+    move.b  #48, (Pitch).w              ; Default pitch to play
+    st.b    (LfoValue).w                ; Disable LFO
+    clr.b   (PmsValue).w                ; Disable PMS
+    clr.b   (AmsValue).w                ; Disable AMS
+    
+    bsr     UpdateFmPitch               ; Update YM2612 stuff
+    bsr     UpdateLfo
+    bsr     UpdatePmsAms
+    
+    bsr     WriteAllLabels              ; Write all the labels
+    
+    moveq   #UI_ALGOCHART_X2, d0        ; Draw the frame around the algorithm
+    moveq   #UI_ALGOCHART_Y2, d1          ; chart
+    moveq   #UI_ALGOCHART_W2, d2
+    moveq   #UI_ALGOCHART_H2, d3
+    lea     AlgoChartFrame(pc), a0
+    bsr     DrawTilemapA
+    
+    bsr     RefreshAll                  ; Draw all the fields
+
+;-------------------------------------------------------------------------------
+
+@MainLoop:
+    bsr     MoveCursorWithDPad          ; Check if the cursor should move
+    bsr     CheckForIncrDecr            ; Check if a value should be modified
+    bsr     CheckForPlayButton          ; Check if play button is pressed
+    
+    bsr     ClearSprites                ; Erase all sprites
+    bsr     DrawCursor                  ; Draw the cursor
+    
+    bsr     VSync                       ; Wait until next frame
+    bsr     UpdateSprites               ; Update sprite table
+    bsr     UpdateCursorAnim            ; Update cursor animation
+    bsr     ReadJoypad                  ; Update the joypads
+    bsr     DoJoypadRepeat              ; Simulate button press repeats
+    bra.s   @MainLoop
+
+;*******************************************************************************
+; CheckForPlayButton
+; Checks whether the play button is pressed in the editor and acts accordingly.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+CheckForPlayButton:
+    move.w  (JoyHold).w, d0             ; Is the B button pressed?
+    btst    #JOY_B, d0
+    beq.s   @NoPlay
+    
+    tst.b   (IsPlaying).w               ; Were we playing a note?
+    bne.s   @DoNothing
+    st.b    (IsPlaying).w               ; Now we are
+    
+    lea     (EIFData).w, a0             ; Convert instrument to YM2612 registers
+    bsr     EncodeInstrument
+    bsr     LoadFmInstrument            ; Load new instrument registers
+    bra     PlayFmNote                  ; Play a new note
+
+;-------------------------------------------------------------------------------
+
+@NoPlay:
+    tst.b   (IsPlaying).w               ; Were we playing a note?
+    beq.s   @DoNothing
+    clr.b   (IsPlaying).w               ; Not anymore
+    bra     StopFmNote                  ; Stop the note on release
+    
+@DoNothing:
+    rts                                 ; End of subroutine

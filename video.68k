@@ -1,0 +1,535 @@
+;*******************************************************************************
+; InitVideo
+; Initializes the video hardware.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+InitVideo:
+    lea     (VdpData), a1               ; Pointer to VDP data port
+    lea     4(a1), a0                   ; Pointer to VDP control port
+    
+    tst.w   (a0)                        ; Cancel any incomplete commands that
+                                          ; may have been written during reset
+    
+    move.w  #VDPREG_MODE1|$04, (a0)     ; Disable hblank IRQs
+    move.w  #VDPREG_MODE2|$24, (a0)     ; Enable mode 5
+    move.w  #VDPREG_MODE3|$00, (a0)     ; Full hscroll and vscroll mode
+    move.w  #VDPREG_MODE4|$81, (a0)     ; Resolution: 320x224
+    
+    move.w  #VDPREG_TABLEA|$38, (a0)    ; Plane A table: $E000
+    move.w  #VDPREG_TABLEB|$07, (a0)    ; Plane B table: $E000
+    move.w  #VDPREG_TABLEW|$34, (a0)    ; Window table: $D000
+    move.w  #VDPREG_TABLES|$7A, (a0)    ; Sprite table: $F400
+    move.w  #VDPREG_TABLEH|$3C, (a0)    ; HScroll table: $F000
+    
+    move.w  #VDPREG_SIZE|$01, (a0)      ; Tilemap size: 64x32
+    move.w  #VDPREG_WINX|$00, (a0)      ; Hide window plane
+    move.w  #VDPREG_WINY|$00, (a0)      ; Hide window plane
+    move.w  #VDPREG_INCR|$02, (a0)      ; Autoincrement: 2 bytes
+    move.w  #VDPREG_BGCOL|$00, (a0)     ; Background color: $00
+    move.w  #VDPREG_HRATE|$FF, (a0)     ; Prevent hblank IRQs
+    
+    moveq   #0, d0                      ; Used for clearing
+    
+    SetVramAddr SPRITE_ADDR, (a0)       ; Reset sprites
+    move.l  d0, (a1)
+    SetVramAddr HSCROLL_ADDR, (a0)      ; Reset hscroll
+    move.l  d0, (a1)
+    SetVsramAddr 0, (a0)                ; Reset vscroll
+    move.l  d0, (a1)
+    
+    move.w  #TILEMAP_WH/2-1, d1         ; Clear the background
+    SetVramAddr PLANEA_ADDR, (a0)
+@ClearTilemap:
+    move.l  d0, (a1)
+    dbf     d1, @ClearTilemap
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; VBlank
+; Handler for the vblank interrupt.
+;*******************************************************************************
+
+VBlank:
+    st.b    (VBlankFlag).w              ; Set the vblank flag so VSync sees it
+    rte                                 ; End of interrupt
+
+;*******************************************************************************
+; VSync
+; Waits until the next vblank period begins.
+;-------------------------------------------------------------------------------
+; NOTE: the vblank interrupt must be enabled.
+;*******************************************************************************
+
+VSync:
+    clr.b   (VBlankFlag).w              ; Clear the vblank flag and wait until
+@Wait:                                    ; the vblank IRQ sets it again (which
+    tst.b   (VBlankFlag).w                ; means a new vblank started)
+    beq.s   @Wait
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; DrawTilemapA
+;-------------------------------------------------------------------------------
+; input d0.w .... X coordinate
+; input d1.w .... Y coordinate
+; input d2.w .... width
+; input d3.w .... height
+; input a0.l .... pointer to tilemap data
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DrawTilemapA:
+    lea     (VdpData), a1               ; Pointer to VDP ports
+    
+    lsl.w   #TILEMAP_WSHIFT, d1         ; Compute VRAM address for these
+    add.w   d1, d0                        ; coordinates
+    add.w   d0, d0
+    addi.w  #PLANEA_ADDR, d0
+    
+    VramAddrToCmd d0                    ; Convert address into a VDP command
+    
+    subq.w  #1, d2
+    subq.w  #1, d3
+    
+@YLoop:
+    move.w  d2, d1                      ; Reload X counter
+    move.l  d0, 4(a1)                   ; Set up VRAM address
+@XLoop:
+    move.w  (a0)+, (a1)                 ; Write tile ID to VRAM
+    dbf     d1, @XLoop                  ; Go draw next tile
+    addi.l  #TILEMAP_W<<17, d0          ; Advance to next row
+    dbf     d3, @YLoop                  ; Go draw next row
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; WriteLabel
+; Writes a label. The string is nul-terminated ASCII. The pointer is updated to
+; point to the byte right after the nul.
+;-------------------------------------------------------------------------------
+; input d0.w .... VRAM address to write into
+; input a0.l .... pointer to label text
+;-------------------------------------------------------------------------------
+; output a0.l ... pointer to end of label text
+;-------------------------------------------------------------------------------
+; modifies ...... d0-d2, a0-a2
+;-------------------------------------------------------------------------------
+; NOTE: supported characters 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ↑↓←→/
+; Unsupported characters will be replaced with spaces. The arrows can be entered
+; as characters U+001C to U+001F.
+;*******************************************************************************
+
+WriteLabel:
+    lea     (VdpData), a1               ; Pointer to VDP ports
+    lea     @AsciiTable(pc), a2         ; Pointer to ASCII look-up table
+    
+    VramAddrToCmd d0                    ; Set up VRAM address
+    move.l  d0, 4(a1)
+    
+@Loop:
+    moveq   #0, d0                      ; Zero extend for later
+    move.b  (a0)+, d0                   ; Get next character
+    beq.s   @End                        ; End of string?
+    
+    move.b  (a2,d0.w), d0               ; Convert ASCII to tile ID
+    move.w  d0, (a1)                    ; Write character to VRAM
+    bra.s   @Loop                       ; Go to next character
+    
+@End:
+    rts                                 ; End of subroutine
+
+;-------------------------------------------------------------------------------
+; Look-up table to convert ASCII codepoints into font tile IDs.
+;-------------------------------------------------------------------------------
+
+@AsciiTable: equ *-$1C
+    dc.b                37,38,39,40     ; U+001C..U+001F
+    dc.b    0, 0, 0, 0, 0, 0, 0, 0      ; U+0020..U+0027
+    dc.b    0, 0, 0, 0, 0, 0, 0, 41     ; U+0028..U+002F
+    dc.b    1, 2, 3, 4, 5, 6, 7, 8      ; U+0030..U+0037
+    dc.b    9, 10,0, 0, 0, 0, 0, 0      ; U+0038..U+003F
+    dc.b    0, 11,12,13,14,15,16,17     ; U+0040..U+0047
+    dc.b    18,19,20,21,22,23,24,25     ; U+0048..U+004F
+    dc.b    26,27,28,29,30,31,32,33     ; U+0050..U+0057
+    dc.b    34,35,36,0, 0, 0, 0, 0      ; U+0058..U+005F
+
+;*******************************************************************************
+; Draw7SegValue
+; Draws a 7-segment widget that holds a number.
+;-------------------------------------------------------------------------------
+; input d0.w .... VRAM address
+; input d1.b .... value to show
+;-------------------------------------------------------------------------------
+; modifies ...... d0-d2, a0-a2
+;*******************************************************************************
+
+Draw7SegValue:
+    WriteTwoWords Vram7Seg_Bg+1, Vram7Seg_Right+1, -(sp)  ; Write the template
+    WriteTwoWords Vram7Seg_Bg+1, Vram7Seg_Bg+1, -(sp)       ; for the tiles in
+    WriteTwoWords Vram7Seg_Right, Vram7Seg_Left+1, -(sp)    ; a buffer on stack
+    WriteTwoWords Vram7Seg_Bg, Vram7Seg_Bg, -(sp)
+    WriteTwoWords Vram7Seg_Left, Vram7Seg_Bg, -(sp)
+    
+    lea     2*4(sp), a0                 ; Pointer to left side of upper row
+    lea     2*5(a0), a1                 ; Pointer to right side of lower row
+    
+    andi.l  #$FF, d1                    ; Zero extend to 32-bit
+    divu.w  #10, d1                     ; Split off the units
+    bsr.s   @DigitToTile                ; Write units into the buffer
+    
+    ext.l   d1                          ; Extend to 32-bit again
+    beq.s   @NoMoreDigits               ; Value was below 10?
+    divu.w  #10, d1                     ; Split off the tens
+    bsr.s   @DigitToTile                ; Write tens into the buffer
+    
+    tst.w   d1                          ; Check if there are hundreds
+    beq.s   @NoMoreDigits               ; Value was below 100?
+    swap    d1                          ; Put hundreds we need them
+    bsr.s   @DigitToTile                ; Write hundreds into the buffer
+    
+@NoMoreDigits:
+    lea     (VdpData), a0               ; Pointer to VDP ports
+    
+    VramAddrToCmd d0                    ; Set VRAM address for upper half
+    move.l  d0, 4(a0)
+    move.l  (sp)+, (a0)                 ; Write upper half of widget
+    move.l  (sp)+, (a0)
+    move.w  (sp)+, (a0)
+    
+    addi.l  #TILEMAP_W<<17, d0          ; Set VRAM address for lower half
+    move.l  d0, 4(a0)
+    move.l  (sp)+, (a0)                 ; Write lower half of widget
+    move.l  (sp)+, (a0)
+    move.w  (sp)+, (a0)
+    
+    rts                                 ; End of subroutine
+
+;-------------------------------------------------------------------------------
+
+@DigitToTile:
+    move.l  d1, d2                      ; Take the digit
+    swap    d2
+    
+    add.w   d2, d2                      ; Convert it to the corresponding
+    addi.w  #Vram7Seg_0, d2               ; tile ID for the digit
+    
+    move.w  d2, -(a0)                   ; Write upper tile
+    addq.w  #1, d2                      ; Update tile ID
+    move.w  d2, -(a1)                   ; Write lower tile
+    
+    rts                                 ; Back to subroutine
+
+;*******************************************************************************
+; Draw7SegAlgoFeed
+; Draws a smaller 7-segment field used for ALGORITHM and FEEDBACK.
+;-------------------------------------------------------------------------------
+; input d0.w .... VRAM address
+; input d1.b .... value to show
+;-------------------------------------------------------------------------------
+; modifies ...... d0-d2, a0-a2
+;*******************************************************************************
+
+Draw7SegAlgoFeed:
+    ext.w   d1                          ; Convert the value into the
+    add.w   d1, d1                        ; upper tile ID
+    addi.w  #Vram7Seg_0, d1
+    
+    lea     (VdpData), a0               ; Pointer to VDP ports
+    
+    VramAddrToCmd d0                    ; Set VRAM address for upper half
+    move.l  d0, 4(a0)
+    WriteTwoWords Vram7Seg_Left, Vram7Seg_Bg, (a0)      ; Draw upper half
+    move.w  d1, (a0)
+    move.w  #Vram7Seg_Right, (a0)
+    
+    addq.w  #1, d1                      ; Lower tile ID
+    
+    addi.l  #TILEMAP_W<<17, d0          ; Set VRAM address for lower half
+    move.l  d0, 4(a0)
+    WriteTwoWords Vram7Seg_Left+1, Vram7Seg_Bg+1, (a0)  ; Draw lower half
+    move.w  d1, (a0)
+    move.w  #Vram7Seg_Right+1, (a0)
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; Draw7SegDetune
+; Draws a 7-segment widget with a detune value.
+;-------------------------------------------------------------------------------
+; input d0.w .... VRAM address
+; input d1.b .... $00..$03 for +0..+3, or $04..$07 for -0..-3
+;-------------------------------------------------------------------------------
+; modifies ...... d0-d2, a0-a2
+;*******************************************************************************
+
+Draw7SegDetune:
+    andi.w  #$07, d1                    ; Discard irrelevant bits
+    mulu.w  #2*6, d1                    ; Each pattern is 2*6 bytes large
+    lea     @DataPlus0(pc,d1.w), a0     ; Get pointer to pattern to show
+    bra     Draw7SegPattern             ; Draw the widget
+
+;-------------------------------------------------------------------------------
+
+@DataPlus0:     dc.w    Vram7Seg_Bg+0, Vram7Seg_Plus+0, Vram7Seg_0+0
+                dc.w    Vram7Seg_Bg+1, Vram7Seg_Plus+1, Vram7Seg_0+1
+@DataPlus1:     dc.w    Vram7Seg_Bg+0, Vram7Seg_Plus+0, Vram7Seg_1+0
+                dc.w    Vram7Seg_Bg+1, Vram7Seg_Plus+1, Vram7Seg_1+1
+@DataPlus2:     dc.w    Vram7Seg_Bg+0, Vram7Seg_Plus+0, Vram7Seg_2+0
+                dc.w    Vram7Seg_Bg+1, Vram7Seg_Plus+1, Vram7Seg_2+1
+@DataPlus3:     dc.w    Vram7Seg_Bg+0, Vram7Seg_Plus+0, Vram7Seg_3+0
+                dc.w    Vram7Seg_Bg+1, Vram7Seg_Plus+1, Vram7Seg_3+1
+@DataMinus0:    dc.w    Vram7Seg_Bg+0, Vram7Seg_Minus+0, Vram7Seg_0+0
+                dc.w    Vram7Seg_Bg+1, Vram7Seg_Minus+1, Vram7Seg_0+1
+@DataMinus1:    dc.w    Vram7Seg_Bg+0, Vram7Seg_Minus+0, Vram7Seg_1+0
+                dc.w    Vram7Seg_Bg+1, Vram7Seg_Minus+1, Vram7Seg_1+1
+@DataMinus2:    dc.w    Vram7Seg_Bg+0, Vram7Seg_Minus+0, Vram7Seg_2+0
+                dc.w    Vram7Seg_Bg+1, Vram7Seg_Minus+1, Vram7Seg_2+1
+@DataMinus3:    dc.w    Vram7Seg_Bg+0, Vram7Seg_Minus+0, Vram7Seg_3+0
+                dc.w    Vram7Seg_Bg+1, Vram7Seg_Minus+1, Vram7Seg_3+1
+
+;*******************************************************************************
+; Draw7SegOnOff
+; Draws a 7-segment widget that holds an on/off setting.
+;-------------------------------------------------------------------------------
+; input d0.w .... VRAM address
+; input d1.b .... 0 for "OFF", else for "ON"
+;-------------------------------------------------------------------------------
+; modifies ...... d0-d2, a0-a2
+;*******************************************************************************
+
+Draw7SegOnOff:
+    tst.b   d1                          ; Is the value true or false?
+    bne.s   @DrawOn
+    
+    lea     @DataOff(pc), a0            ; Write "OFF" if false
+    bra.s   Draw7SegPattern
+    
+@DrawOn:
+    lea     @DataOn(pc), a0             ; Write "ON" if true
+    bra.s   Draw7SegPattern
+
+;-------------------------------------------------------------------------------
+; Tile patterns that read "OFF" and "ON" respectively
+;-------------------------------------------------------------------------------
+
+@DataOff:
+    dc.w    Vram7Seg_0+0, Vram7Seg_F+0, Vram7Seg_F+0
+    dc.w    Vram7Seg_0+1, Vram7Seg_F+1, Vram7Seg_F+1
+    
+@DataOn:
+    dc.w    Vram7Seg_Bg+0, Vram7Seg_0+0, Vram7Seg_N+0
+    dc.w    Vram7Seg_Bg+1, Vram7Seg_0+1, Vram7Seg_N+1
+
+;*******************************************************************************
+; Draw7SegPattern
+; Draws a 7-segment widget with a custom tile pattern inside.
+;-------------------------------------------------------------------------------
+; input d0.w .... VRAM address
+; input a0.l .... pointer to pattern
+;-------------------------------------------------------------------------------
+; modifies ...... d0-d2, a0-a2
+;-------------------------------------------------------------------------------
+; a0 points to six words, containing all the tile IDs to draw (the three tiles
+; at the top, then the three tiles at the bottom). The sides are *not* included
+; in this (this subroutine adds them automatically).
+;*******************************************************************************
+
+Draw7SegPattern:
+    lea     (VdpData), a1               ; Pointer to VDP ports
+    
+    VramAddrToCmd d0                    ; Set VRAM address of upper row
+    move.l  d0, 4(a1)
+    move.w  #Vram7Seg_Left, (a1)        ; Write upper row
+    move.l  (a0)+, (a1)
+    move.w  (a0)+, (a1)
+    move.w  #Vram7Seg_Right, (a1)
+    
+    addi.l  #TILEMAP_W<<17, d0          ; Set VRAM address of upper row
+    move.l  d0, 4(a1)
+    move.w  #Vram7Seg_Left+1, (a1)      ; Write lower row
+    move.l  (a0)+, (a1)
+    move.w  (a0)+, (a1)
+    move.w  #Vram7Seg_Right+1, (a1)
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; Draw7SegSsgEg
+; Draws a 7-segment widget with a SSG-EG setting.
+;-------------------------------------------------------------------------------
+; input d0.w .... VRAM address
+; input d1.b .... SSG-EG value (0 = off, 1..8 = envelope settings)
+;-------------------------------------------------------------------------------
+; modifies ...... d0-d2, a0-a2
+;*******************************************************************************
+
+Draw7SegSsgEg:
+    tst.b   d1                          ; Is SSG-EG off?
+    beq.s   Draw7SegOnOff               ; If so, draw it as "OFF"
+    
+    subq.b  #1, d1                      ; Turn SSG-EG setting into the *last*
+    andi.w  #7, d1                        ; tile ID for the envelope to show
+    mulu.w  #6, d1
+    addi.w  #Vram7Seg_SsgEg_0+5, d1
+    
+    move.w  d1, -(sp)                   ; Generate the tile pattern for it on
+    subq.w  #2, d1                        ; the stack (backwards, which is why
+    move.w  d1, -(sp)                     ; we needed to compute the last tile
+    subq.w  #2, d1                        ; instead of the first)
+    move.w  d1, -(sp)
+    addq.w  #3, d1
+    move.w  d1, -(sp)
+    subq.w  #2, d1
+    move.w  d1, -(sp)
+    subq.w  #2, d1
+    move.w  d1, -(sp)
+    
+    movea.l sp, a0                      ; Draw the widget using the pattern we
+    bsr.s   Draw7SegPattern               ; just put on the stack
+    
+    lea     2*6(sp), sp                 ; Get rid of pattern
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; Draw7SegPitch
+; Draws a 7-segment widget showing a pitch (semitone and octave).
+;-------------------------------------------------------------------------------
+; input d0.w .... VRAM address
+; input d1.b .... pitch in semitones (0..95)
+;-------------------------------------------------------------------------------
+; modifies ...... d0-d2, a0-a2
+;*******************************************************************************
+
+Draw7SegPitch:
+    lea     -2*6(sp), sp                ; Make room for the tile pattern
+    movea.l sp, a0
+    
+    andi.l  #$FF, d1                    ; Zero extend to 32-bit
+    divu.w  #12, d1                     ; Split octave and semitone
+    
+    add.w   d1, d1                      ; Convert octave number into a tile ID
+    addi.w  #Vram7Seg_0, d1               ; for the digit
+    
+    move.l  d1, d2                      ; Convert semitone into the tile IDs
+    swap    d2                            ; that show its name
+    lsl.w   #2, d2
+    move.l  @SemitoneTable(pc,d2.w), d2
+    
+    move.l  d2, (a0)+                   ; Write both into the tile pattern
+    move.w  d1, (a0)+
+    addi.l  #$00010001, d2
+    addq.w  #1, d1
+    move.l  d2, (a0)+
+    move.w  d1, (a0)+
+    
+    movea.l sp, a0                      ; Draw the widget using the pattern we
+    bsr     Draw7SegPattern               ; just put on the stack
+    
+    lea     2*6(sp), sp                 ; Get rid of pattern
+    rts                                 ; End of subroutine
+
+;-------------------------------------------------------------------------------
+
+@SemitoneTable:
+    dc.w    Vram7Seg_C, Vram7Seg_Dash   ; C
+    dc.w    Vram7Seg_C, Vram7Seg_Hash   ; C#
+    dc.w    Vram7Seg_D, Vram7Seg_Dash   ; D
+    dc.w    Vram7Seg_D, Vram7Seg_Hash   ; D#
+    dc.w    Vram7Seg_E, Vram7Seg_Dash   ; E
+    dc.w    Vram7Seg_F, Vram7Seg_Dash   ; F
+    dc.w    Vram7Seg_F, Vram7Seg_Hash   ; F#
+    dc.w    Vram7Seg_G, Vram7Seg_Dash   ; G
+    dc.w    Vram7Seg_G, Vram7Seg_Hash   ; G#
+    dc.w    Vram7Seg_A, Vram7Seg_Dash   ; A
+    dc.w    Vram7Seg_A, Vram7Seg_Hash   ; A#
+    dc.w    Vram7Seg_B, Vram7Seg_Dash   ; B
+
+;*******************************************************************************
+; ClearSprites
+; Removes every sprite from the sprite table buffer.
+;-------------------------------------------------------------------------------
+; modifies ...... all?
+;*******************************************************************************
+
+ClearSprites:
+    clr.b   (NumSprites).w              ; Reset sprite count
+    clr.l   (SpriteBuf).w               ; Move 1st sprite off-screen since this
+                                          ; entry is always loaded to VRAM
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; AddSprite
+; Inserts a sprite into the sprite buffer.
+;-------------------------------------------------------------------------------
+; input d0.w .... X coordinate
+; input d1.w .... Y coordinate
+; input d2.w .... tile ID
+; input d3.b .... sprite size
+;-------------------------------------------------------------------------------
+; modifies ...... d4-d5, a0
+;*******************************************************************************
+
+AddSprite:
+    lea     (SpriteBuf).w, a0           ; Pointer to sprite buffer
+    
+    move.b  (NumSprites).w, d4          ; Get number of sprites
+    beq.s   @First                      ; Is this the first sprite?
+    cmpi.b  #MAX_SPRITES, d4            ; Is the sprite table full?
+    bhs.s   @Skip
+    
+    moveq   #0, d5                      ; Compute pointer to the next free
+    move.b  d4, d5                        ; sprite entry
+    lsl.w   #3, d5
+    lea     (a0,d5.w), a0
+    
+    move.b  d4, -5(a0)                  ; Link last used sprite entry to the
+                                          ; one we're about to use
+@First:
+    moveq   #-$80, d5                   ; The coordinates are offset by 128px
+    sub.w   d5, d0                        ; in the sprite table, so apply that
+    sub.w   d5, d1                        ; offset now
+    
+    move.w  d1, (a0)+                   ; Write Y coordinate
+    move.b  d3, (a0)+                   ; Write sprite size
+    clr.b   (a0)+                       ; Write sprite link
+    move.w  d2, (a0)+                   ; Write tile ID
+    move.w  d0, (a0)+                   ; Write X coordinate
+    
+    add.w   d5, d0                      ; Undo offset
+    add.w   d5, d1
+    
+    addq.b  #1, d4                      ; Update sprite count
+    move.b  d4, (NumSprites).w
+    
+@Skip:
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; UpdateSprites
+; Flushes the sprite table buffer to VRAM.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+UpdateSprites:
+    lea     (SpriteBuf).w, a0           ; Pointer to sprite table buffer
+    lea     (VdpData), a1               ; Pointer to VDP ports
+    
+    SetVramAddr SPRITE_ADDR, 4(a1)      ; Set VRAM address
+    
+    moveq   #0, d0                      ; Get how many sprites to load
+    move.b  (NumSprites).w, d0
+    bne.s   @Loop                       ; Are there any sprites?
+    addq.b  #1, d0                      ; Always load 1st entry
+    
+@Loop:
+    move.l  (a0)+, (a1)                 ; Copy every used sprite entry to VRAM
+    move.l  (a0)+, (a1)
+    dbf     d0, @Loop
+    
+    rts                                 ; End of subroutine

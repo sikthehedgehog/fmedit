@@ -1,0 +1,37 @@
+;*******************************************************************************
+; Addresses for every global variable
+;*******************************************************************************
+
+                    rsset $FFFF8000
+JoyHold:            rs.w 1              ; Joypad buttons held down
+JoyPress:           rs.w 1              ; Joypad buttons just pressed
+JoyLastPress:       rs.w 1              ; Last joypad button press we've seen
+JoyRepeatTimer:     rs.b 1              ; Time left before repeating a press
+                    rs.b 1              ; (reserved by joypad code)
+
+VBlankFlag:         rs.b 1              ; Set by the vblank IRQ for VSync
+NumSprites:         rs.b 1              ; Number of sprites in the buffer
+SpriteBuf:          rs.w 4*MAX_SPRITES  ; Sprite table buffer
+
+Algorithm:          rs.b 1              ; Instrument algorithm
+Feedback:           rs.b 1              ; S1 feedback
+SlotMUL:            rs.b NUM_SLOTS      ; MUL values for every slot
+SlotDT:             rs.b NUM_SLOTS      ; DT values for every slot
+SlotAM:             rs.b NUM_SLOTS      ; AM values for every slot
+SlotTL:             rs.b NUM_SLOTS      ; TL values for every slot
+SlotSL:             rs.b NUM_SLOTS      ; SL values for every slot
+SlotAR:             rs.b NUM_SLOTS      ; AR values for every slot
+SlotDR:             rs.b NUM_SLOTS      ; DR values for every slot
+SlotSR:             rs.b NUM_SLOTS      ; SR values for every slot
+SlotRR:             rs.b NUM_SLOTS      ; RR values for every slot
+SlotKS:             rs.b NUM_SLOTS      ; KS values for every slot
+SlotSsgEg:          rs.b NUM_SLOTS      ; SSG-EG values for every slot
+
+EIFData:            rs.b 29             ; Instrument encoded as EIF
+Option:             rs.b 1              ; Current option selection
+IsPlaying:          rs.b 1              ; Are we holding a note?
+Pitch:              rs.b 1              ; Pitch to play
+LfoValue:           rs.b 1              ; LFO value
+PmsValue:           rs.b 1              ; PMS value
+AmsValue:           rs.b 1              ; AMS value
+CursorAnim:         rs.b 1              ; Timer for animating the cursor

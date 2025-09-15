@@ -1,0 +1,716 @@
+MAX_MUL:            equ 15              ; Maximum MUL value
+MAX_DT:             equ 7               ; Maximum DT value (internal)
+MAX_TL:             equ 127             ; Maximum TL value
+MAX_SL:             equ 15              ; Maximum SL value
+MAX_AR:             equ 31              ; Maximum AR value
+MAX_DR:             equ 31              ; Maximum DR value
+MAX_SR:             equ 31              ; Maximum SR value
+MAX_RR:             equ 15              ; Maximum RR value
+MAX_KS:             equ 3               ; Maximum KS value
+MAX_SSGEG:          equ 8               ; Maximum SSG-EG value (internal)
+MAX_FEEDBACK:       equ 7               ; Maximum feedback
+MAX_ALGORITHM:      equ 7               ; Maximum algorithm
+
+MAX_PITCH:          equ 95              ; Maximum pitch
+MAX_LFO:            equ 7               ; Maximum LFO value
+MAX_PMS:            equ 7               ; Maximum PMS value
+MAX_AMS:            equ 3               ; Maximum AMS value
+
+;*******************************************************************************
+; CheckForIncrDecr
+; Checks if the A or C button are pressed to modify the current field.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+CheckForIncrDecr:
+    move.w  (JoyPress).w, d0            ; Get joypad input
+    
+    btst    #JOY_Z, d0                  ; Shortcut: X/Z are used to change the
+    bne     IncrementSemitone             ; current pitch regardless of cursor
+    btst    #JOY_X, d0                    ; location
+    bne     DecrementSemitone
+    
+    moveq   #0, d1                      ; Get current option and turn it into
+    move.b  (Option).w, d1                ; an offset for the jump tables
+    lsl.w   #2, d1
+    
+    btst    #JOY_C, d0                  ; Increment?
+    bne.s   @Increment
+    btst    #JOY_A, d0                  ; Decrement?
+    bne.s   @Decrement
+    
+    rts                                 ; End of subroutine
+    
+@Increment:
+    lea     @IncrTable(pc), a0          ; Use increment jump table
+    jmp     (a0,d1.w)                   ; Go increment the current value
+    
+@Decrement:
+    lea     @DecrTable(pc), a0          ; Use decrement jump table
+    jmp     (a0,d1.w)                   ; Go decrement the current value
+
+;-------------------------------------------------------------------------------
+
+@IncrTable:
+    bra.w   IncrementMUL                ; UI_OPTION_MUL+0
+    bra.w   IncrementMUL                ; UI_OPTION_MUL+1
+    bra.w   IncrementMUL                ; UI_OPTION_MUL+2
+    bra.w   IncrementMUL                ; UI_OPTION_MUL+3
+    
+    bra.w   IncrementDT                 ; UI_OPTION_DT+0
+    bra.w   IncrementDT                 ; UI_OPTION_DT+1
+    bra.w   IncrementDT                 ; UI_OPTION_DT+2
+    bra.w   IncrementDT                 ; UI_OPTION_DT+3
+    
+    bra.w   ToggleAM                    ; UI_OPTION_AM+0
+    bra.w   ToggleAM                    ; UI_OPTION_AM+1
+    bra.w   ToggleAM                    ; UI_OPTION_AM+2
+    bra.w   ToggleAM                    ; UI_OPTION_AM+3
+    
+    bra.w   IncrementTL                 ; UI_OPTION_TL+0
+    bra.w   IncrementTL                 ; UI_OPTION_TL+1
+    bra.w   IncrementTL                 ; UI_OPTION_TL+2
+    bra.w   IncrementTL                 ; UI_OPTION_TL+3
+    
+    bra.w   IncrementSL                 ; UI_OPTION_SL+0
+    bra.w   IncrementSL                 ; UI_OPTION_SL+1
+    bra.w   IncrementSL                 ; UI_OPTION_SL+2
+    bra.w   IncrementSL                 ; UI_OPTION_SL+3
+    
+    bra.w   IncrementAR                 ; UI_OPTION_AR+0
+    bra.w   IncrementAR                 ; UI_OPTION_AR+1
+    bra.w   IncrementAR                 ; UI_OPTION_AR+2
+    bra.w   IncrementAR                 ; UI_OPTION_AR+3
+    
+    bra.w   IncrementDR                 ; UI_OPTION_DR+0
+    bra.w   IncrementDR                 ; UI_OPTION_DR+1
+    bra.w   IncrementDR                 ; UI_OPTION_DR+2
+    bra.w   IncrementDR                 ; UI_OPTION_DR+3
+    
+    bra.w   IncrementSR                 ; UI_OPTION_SR+0
+    bra.w   IncrementSR                 ; UI_OPTION_SR+1
+    bra.w   IncrementSR                 ; UI_OPTION_SR+2
+    bra.w   IncrementSR                 ; UI_OPTION_SR+3
+    
+    bra.w   IncrementRR                 ; UI_OPTION_RR+0
+    bra.w   IncrementRR                 ; UI_OPTION_RR+1
+    bra.w   IncrementRR                 ; UI_OPTION_RR+2
+    bra.w   IncrementRR                 ; UI_OPTION_RR+3
+    
+    bra.w   IncrementKS                 ; UI_OPTION_KS+0
+    bra.w   IncrementKS                 ; UI_OPTION_KS+1
+    bra.w   IncrementKS                 ; UI_OPTION_KS+2
+    bra.w   IncrementKS                 ; UI_OPTION_KS+3
+    
+    bra.w   IncrementSsgEg              ; UI_OPTION_SSGEG+0
+    bra.w   IncrementSsgEg              ; UI_OPTION_SSGEG+1
+    bra.w   IncrementSsgEg              ; UI_OPTION_SSGEG+2
+    bra.w   IncrementSsgEg              ; UI_OPTION_SSGEG+3
+    
+    bra.w   IncrementFeedback           ; UI_OPTION_FEEDBACK
+    bra.w   IncrementAlgorithm          ; UI_OPTION_ALGORITHM
+    
+    bra.w   IncrementSemitone           ; UI_OPTION_NOTE
+    bra.w   IncrementLfo                ; UI_OPTION_LFO
+    bra.w   IncrementPms                ; UI_OPTION_PMS
+    bra.w   IncrementAms                ; UI_OPTION_AMS
+
+;-------------------------------------------------------------------------------
+
+@DecrTable:
+    bra.w   DecrementMUL                ; UI_OPTION_MUL+0
+    bra.w   DecrementMUL                ; UI_OPTION_MUL+1
+    bra.w   DecrementMUL                ; UI_OPTION_MUL+2
+    bra.w   DecrementMUL                ; UI_OPTION_MUL+3
+    
+    bra.w   DecrementDT                 ; UI_OPTION_DT+0
+    bra.w   DecrementDT                 ; UI_OPTION_DT+1
+    bra.w   DecrementDT                 ; UI_OPTION_DT+2
+    bra.w   DecrementDT                 ; UI_OPTION_DT+3
+    
+    bra.w   ToggleAM                    ; UI_OPTION_AM+0
+    bra.w   ToggleAM                    ; UI_OPTION_AM+1
+    bra.w   ToggleAM                    ; UI_OPTION_AM+2
+    bra.w   ToggleAM                    ; UI_OPTION_AM+3
+    
+    bra.w   DecrementTL                 ; UI_OPTION_TL+0
+    bra.w   DecrementTL                 ; UI_OPTION_TL+1
+    bra.w   DecrementTL                 ; UI_OPTION_TL+2
+    bra.w   DecrementTL                 ; UI_OPTION_TL+3
+    
+    bra.w   DecrementSL                 ; UI_OPTION_SL+0
+    bra.w   DecrementSL                 ; UI_OPTION_SL+1
+    bra.w   DecrementSL                 ; UI_OPTION_SL+2
+    bra.w   DecrementSL                 ; UI_OPTION_SL+3
+    
+    bra.w   DecrementAR                 ; UI_OPTION_AR+0
+    bra.w   DecrementAR                 ; UI_OPTION_AR+1
+    bra.w   DecrementAR                 ; UI_OPTION_AR+2
+    bra.w   DecrementAR                 ; UI_OPTION_AR+3
+    
+    bra.w   DecrementDR                 ; UI_OPTION_DR+0
+    bra.w   DecrementDR                 ; UI_OPTION_DR+1
+    bra.w   DecrementDR                 ; UI_OPTION_DR+2
+    bra.w   DecrementDR                 ; UI_OPTION_DR+3
+    
+    bra.w   DecrementSR                 ; UI_OPTION_SR+0
+    bra.w   DecrementSR                 ; UI_OPTION_SR+1
+    bra.w   DecrementSR                 ; UI_OPTION_SR+2
+    bra.w   DecrementSR                 ; UI_OPTION_SR+3
+    
+    bra.w   DecrementRR                 ; UI_OPTION_RR+0
+    bra.w   DecrementRR                 ; UI_OPTION_RR+1
+    bra.w   DecrementRR                 ; UI_OPTION_RR+2
+    bra.w   DecrementRR                 ; UI_OPTION_RR+3
+    
+    bra.w   DecrementKS                 ; UI_OPTION_KS+0
+    bra.w   DecrementKS                 ; UI_OPTION_KS+1
+    bra.w   DecrementKS                 ; UI_OPTION_KS+2
+    bra.w   DecrementKS                 ; UI_OPTION_KS+3
+    
+    bra.w   DecrementSsgEg              ; UI_OPTION_SSGEG+0
+    bra.w   DecrementSsgEg              ; UI_OPTION_SSGEG+1
+    bra.w   DecrementSsgEg              ; UI_OPTION_SSGEG+2
+    bra.w   DecrementSsgEg              ; UI_OPTION_SSGEG+3
+    
+    bra.w   DecrementFeedback           ; UI_OPTION_FEEDBACK
+    bra.w   DecrementAlgorithm          ; UI_OPTION_ALGORITHM
+    
+    bra.w   DecrementSemitone           ; UI_OPTION_NOTE
+    bra.w   DecrementLfo                ; UI_OPTION_LFO
+    bra.w   DecrementPms                ; UI_OPTION_PMS
+    bra.w   DecrementAms                ; UI_OPTION_AMS
+
+;-------------------------------------------------------------------------------
+
+@Nothing:
+    rts
+
+;*******************************************************************************
+; IncrementMUL
+; Increments a slot's MUL value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementMUL:
+    lea     (SlotMUL).w, a0
+    moveq   #MAX_MUL, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllMUL
+
+;*******************************************************************************
+; DecrementMUL
+; Decrements a slot's MUL value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementMUL:
+    lea     (SlotMUL).w, a0
+    moveq   #MAX_MUL, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllMUL
+
+;*******************************************************************************
+; IncrementDT
+; Increments a slot's DT value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementDT:
+    lea     (SlotDT).w, a0
+    moveq   #MAX_DT, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllDT
+
+;*******************************************************************************
+; DecrementDT
+; Decrements a slot's DT value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementDT:
+    lea     (SlotDT).w, a0
+    moveq   #MAX_DT, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllDT
+
+;*******************************************************************************
+; ToggleAM
+; Toggles a slot's AM value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+ToggleAM:
+    lea     (SlotAM).w, a0
+    moveq   #1, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllAM
+
+;*******************************************************************************
+; IncrementTL
+; Increments a slot's TL value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementTL:
+    lea     (SlotTL).w, a0
+    moveq   #MAX_TL, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllTL
+
+;*******************************************************************************
+; DecrementTL
+; Decrements a slot's TL value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementTL:
+    lea     (SlotTL).w, a0
+    moveq   #MAX_TL, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllTL
+
+;*******************************************************************************
+; IncrementSL
+; Increments a slot's SL value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementSL:
+    lea     (SlotSL).w, a0
+    moveq   #MAX_SL, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllSL
+
+;*******************************************************************************
+; DecrementSL
+; Decrements a slot's SL value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementSL:
+    lea     (SlotSL).w, a0
+    moveq   #MAX_SL, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllSL
+
+;*******************************************************************************
+; IncrementAR
+; Increments a slot's AR value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementAR:
+    lea     (SlotAR).w, a0
+    moveq   #MAX_AR, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllAR
+
+;*******************************************************************************
+; DecrementAR
+; Decrements a slot's AR value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementAR:
+    lea     (SlotAR).w, a0
+    moveq   #MAX_AR, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllAR
+
+;*******************************************************************************
+; IncrementDR
+; Increments a slot's DR value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementDR:
+    lea     (SlotDR).w, a0
+    moveq   #MAX_DR, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllDR
+
+;*******************************************************************************
+; DecrementDR
+; Decrements a slot's DR value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementDR:
+    lea     (SlotDR).w, a0
+    moveq   #MAX_DR, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllDR
+
+;*******************************************************************************
+; IncrementSR
+; Increments a slot's SR value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementSR:
+    lea     (SlotSR).w, a0
+    moveq   #MAX_SR, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllSR
+
+;*******************************************************************************
+; DecrementSR
+; Decrements a slot's SR value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementSR:
+    lea     (SlotSR).w, a0
+    moveq   #MAX_SR, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllSR
+
+;*******************************************************************************
+; IncrementRR
+; Increments a slot's RR value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementRR:
+    lea     (SlotRR).w, a0
+    moveq   #MAX_RR, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllRR
+
+;*******************************************************************************
+; DecrementRR
+; Decrements a slot's RR value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementRR:
+    lea     (SlotRR).w, a0
+    moveq   #MAX_RR, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllRR
+
+;*******************************************************************************
+; IncrementKS
+; Increments a slot's KS value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementKS:
+    lea     (SlotKS).w, a0
+    moveq   #MAX_KS, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllKS
+
+;*******************************************************************************
+; DecrementKS
+; Decrements a slot's KS value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementKS:
+    lea     (SlotKS).w, a0
+    moveq   #MAX_KS, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllKS
+
+;*******************************************************************************
+; IncrementSsgEg
+; Increments a slot's SSG-EG value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementSsgEg:
+    lea     (SlotSsgEg).w, a0
+    moveq   #MAX_SSGEG, d1
+    bsr     IncrementSlotValue
+    bra     RefreshAllSsgEg
+
+;*******************************************************************************
+; DecrementSsgEg
+; Decrements a slot's SSG-EG value.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementSsgEg:
+    lea     (SlotSsgEg).w, a0
+    moveq   #MAX_SSGEG, d1
+    bsr     DecrementSlotValue
+    bra     RefreshAllSsgEg
+
+;*******************************************************************************
+; IncrementFeedback
+; Increments S1 feedback by 1.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementFeedback:
+    lea     (Feedback).w, a0
+    moveq   #MAX_FEEDBACK, d1
+    bsr     IncrementValue
+    bra     RefreshFeedback
+
+;*******************************************************************************
+; DecrementFeedback
+; Decrements S1 feedback by 1.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementFeedback:
+    lea     (Feedback).w, a0
+    moveq   #MAX_FEEDBACK, d1
+    bsr     DecrementValue
+    bra     RefreshFeedback
+
+;*******************************************************************************
+; IncrementAlgorithm
+; Selects the next algorithm.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementAlgorithm:
+    lea     (Algorithm).w, a0
+    moveq   #MAX_ALGORITHM, d1
+    bsr     IncrementValue
+    bra     RefreshAlgorithm
+
+;*******************************************************************************
+; DecrementAlgorithm
+; Selects the previous algorithm.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementAlgorithm:
+    lea     (Algorithm).w, a0
+    moveq   #MAX_ALGORITHM, d1
+    bsr     DecrementValue
+    bra     RefreshAlgorithm
+
+;*******************************************************************************
+; IncrementSemitone
+; Increments the pitch by one semitone.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementSemitone:
+    lea     (Pitch).w, a0               ; Get current pitch
+    moveq   #MAX_PITCH, d1              ; Maximum possible pitch
+    bsr     IncrementValue              ; Change the pitch
+    bsr     RefreshPitch                ; Update pitch on screen
+    bra     UpdateFmPitch               ; Update pitch on YM2612
+
+;*******************************************************************************
+; DecrementSemitone
+; Decrements the pitch by one semitone.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementSemitone:
+    lea     (Pitch).w, a0               ; Get current pitch
+    moveq   #MAX_PITCH, d1              ; Maximum possible pitch
+    bsr     DecrementValue              ; Change the pitch
+    bsr     RefreshPitch                ; Update pitch on screen
+    bra     UpdateFmPitch               ; Update pitch on YM2612
+
+;*******************************************************************************
+; IncrementLfo
+; Increments LFO by 1.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementLfo:
+    addq.b  #1, (LfoValue).w            ; Hack to make the increment routine
+                                          ; work with a range from -1 to 7
+    
+    lea     (LfoValue).w, a0            ; Increment the value (note the +1 to
+    moveq   #MAX_LFO+1, d1                ; accomodate for the hack)
+    bsr     IncrementValue
+    
+    subq.b  #1, (LfoValue).w            ; Put it back in the intended range
+    bsr     RefreshLfo                  ; Redraw the field on screen
+    bra     UpdateLfo                   ; Update the LFO register
+
+;*******************************************************************************
+; DecrementLfo
+; Decrements LFO by 1.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementLfo:
+    addq.b  #1, (LfoValue).w            ; Hack to make the decrement routine
+                                          ; work with a range from -1 to 7
+    
+    lea     (LfoValue).w, a0            ; Decrement the value (note the +1 to
+    moveq   #MAX_LFO+1, d1                ; accomodate for the hack)
+    bsr     DecrementValue
+    
+    subq.b  #1, (LfoValue).w            ; Put it back in the intended range
+    bsr     RefreshLfo                  ; Redraw the field on screen
+    bra     UpdateLfo                   ; Update the LFO register
+
+;*******************************************************************************
+; IncrementPms
+; Increments PMS by 1.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementPms:
+    lea     (PmsValue).w, a0
+    moveq   #MAX_PMS, d1
+    bsr     IncrementValue
+    bsr     RefreshPms
+    bra     UpdatePmsAms
+
+;*******************************************************************************
+; DecrementPms
+; Decrements PMS by 1.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementPms:
+    lea     (PmsValue).w, a0
+    moveq   #MAX_PMS, d1
+    bsr     DecrementValue
+    bsr     RefreshPms
+    bra     UpdatePmsAms
+
+;*******************************************************************************
+; IncrementAms
+; Increments AMS by 1.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+IncrementAms:
+    lea     (AmsValue).w, a0
+    moveq   #MAX_AMS, d1
+    bsr     IncrementValue
+    bsr     RefreshAms
+    bra     UpdatePmsAms
+
+;*******************************************************************************
+; DecrementAms
+; Decrements AMS by 1.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+DecrementAms:
+    lea     (AmsValue).w, a0
+    moveq   #MAX_AMS, d1
+    bsr     DecrementValue
+    bsr     RefreshAms
+    bra     UpdatePmsAms
+
+;*******************************************************************************
+; IncrementSlotValue
+; Generic subroutine to increment a slot value by 1. Minimum value is always 0.
+; It adjusts the pointer to account for the selected slot so we don't need to do
+; that in the caller.
+;-------------------------------------------------------------------------------
+; input a0.l .... pointer to slot values
+; input d1.b .... maximum value
+;-------------------------------------------------------------------------------
+; modifies ...... d0
+;*******************************************************************************
+
+IncrementSlotValue:
+    moveq   #3, d0                      ; Guess slot number from the selected
+    and.b   (Option).w, d0                ; option
+    lea     (a0,d0.w), a0               ; Point to the variable for it
+    ; fallthrough to IncrementValue...  ; Now increment the variable
+
+;*******************************************************************************
+; IncrementValue
+; Generic subroutine to increment a value by 1. Minimum value is always 0.
+;-------------------------------------------------------------------------------
+; input a0.l .... pointer to value
+; input d1.b .... maximum value
+;-------------------------------------------------------------------------------
+; modifies ...... d0
+;*******************************************************************************
+
+IncrementValue:
+    move.b  (a0), d0                    ; Get current value
+    cmp.b   d1, d0                      ; Compare against the maximum
+    bhs.s   @TooHigh                    ; Is it too high?
+    
+    addq.b  #1, d0                      ; If not, increment it
+    move.b  d0, (a0)                    ; Store new value
+    rts                                 ; End of subroutine
+    
+@TooHigh:
+    clr.b   (a0)                        ; Store minimum value
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; DecrementSlotValue
+; Generic subroutine to decrement a slot value by 1. Minimum value is always 0.
+; It adjusts the pointer to account for the selected slot so we don't need to do
+; that in the caller.
+;-------------------------------------------------------------------------------
+; input a0.l .... pointer to slot values
+; input d1.b .... maximum value
+;-------------------------------------------------------------------------------
+; modifies ...... d0
+;*******************************************************************************
+
+DecrementSlotValue:
+    moveq   #3, d0                      ; Guess slot number from the selected
+    and.b   (Option).w, d0                ; option
+    lea     (a0,d0.w), a0               ; Point to the variable for it
+    ; fallthrough to DecrementValue...  ; Now increment the variable
+
+;*******************************************************************************
+; DecrementValue
+; Generic subroutine to decrement a value by 1. Minimum value is always 0.
+;-------------------------------------------------------------------------------
+; input a0.l .... pointer to value
+; input d1.b .... maximum value
+;-------------------------------------------------------------------------------
+; modifies ...... d0
+;*******************************************************************************
+
+DecrementValue:
+    move.b  (a0), d0                    ; Get current value
+    beq.s   @TooLow                     ; Is it too low?
+    
+    subq.b  #1, d0                      ; If not, decrement it
+    move.b  d0, (a0)                    ; Store new value
+    rts                                 ; End of subroutine
+    
+@TooLow:
+    move.b  d1, (a0)                    ; Store maximum value
+    rts                                 ; End of subroutine

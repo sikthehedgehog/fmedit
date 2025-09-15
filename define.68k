@@ -1,0 +1,69 @@
+NUM_SLOTS:          equ 4               ; Number of slots in an instrument
+MAX_SPRITES:        equ 80              ; Maximum sprites on screen
+
+;*******************************************************************************
+; VDP register masks.
+; You can OR these with the value to write to make a VDP command.
+;*******************************************************************************
+
+VDPREG_MODE1:       equ $8000           ; Video mode #1 (hblank enable)
+VDPREG_MODE2:       equ $8100           ; Video mode #2 (miscellaneous)
+VDPREG_MODE3:       equ $8B00           ; Video mode #3 (scroll mode)
+VDPREG_MODE4:       equ $8C00           ; Video mode #4 (resolution)
+
+VDPREG_TABLEA:      equ $8200           ; Plane A table address
+VDPREG_TABLEB:      equ $8400           ; Plane B table address
+VDPREG_TABLEW:      equ $8300           ; Window table address
+VDPREG_TABLES:      equ $8500           ; Sprite table address
+VDPREG_TABLEH:      equ $8D00           ; HScroll table address
+
+VDPREG_SIZE:        equ $9000           ; Plane A and B tilemap size
+VDPREG_WINX:        equ $9100           ; Window X split point
+VDPREG_WINY:        equ $9200           ; Window Y split point
+VDPREG_INCR:        equ $8F00           ; Autoincrement
+VDPREG_BGCOL:       equ $8700           ; Background color
+VDPREG_HRATE:       equ $8A00           ; HBlank IRQ rate
+
+;*******************************************************************************
+; Default addresses for all tables
+;*******************************************************************************
+
+PLANEA_ADDR:        equ $E000           ; Plane A table address
+PLANEB_ADDR:        equ $E000           ; Plane B table address
+WINDOW_ADDR:        equ $D000           ; Window table address
+SPRITE_ADDR:        equ $F400           ; Sprite table address
+HSCROLL_ADDR:       equ $F000           ; HScroll table address
+
+;*******************************************************************************
+; Default dimensions
+;*******************************************************************************
+
+SCREEN_W:           equ 320             ; Screen width (in pixels)
+SCREEN_H:           equ 224             ; Screen height (in pixels)
+SCREEN_TW:          equ SCREEN_W/8      ; Screen width (in tiles)
+SCREEN_TH:          equ SCREEN_H/8      ; Screen height (in tiles)
+
+TILEMAP_WSHIFT:     equ 6                   ; Width of plane A/B (1<<n tiles)
+TILEMAP_HSHIFT:     equ 5                   ; Height of plane A/B (1<<n tiles)
+TILEMAP_W:          equ 1<<TILEMAP_WSHIFT   ; Width of plane A/B (in tiles)
+TILEMAP_H:          equ 1<<TILEMAP_HSHIFT   ; Height of plane A/B (in tiles)
+TILEMAP_WH:         equ TILEMAP_W*TILEMAP_H ; Area of plane A/B
+
+;*******************************************************************************
+; Joypad button IDs for use with BTST
+;*******************************************************************************
+
+JOY_UP:             equ 0               ; D-pad up
+JOY_DOWN:           equ 1               ; D-pad down
+JOY_LEFT:           equ 2               ; D-pad left
+JOY_RIGHT:          equ 3               ; D-pad right
+
+JOY_A:              equ 6               ; A button
+JOY_B:              equ 4               ; B button
+JOY_C:              equ 5               ; C button
+JOY_X:              equ 10              ; X button
+JOY_Y:              equ 9               ; Y button
+JOY_Z:              equ 8               ; Z button
+
+JOY_START:          equ 7               ; Start button
+JOY_MODE:           equ 11              ; Mode button

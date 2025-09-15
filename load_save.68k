@@ -1,0 +1,205 @@
+;*******************************************************************************
+; DecodeInstrument
+; Parses an instrument in EIF format and sets the editor values.
+;-------------------------------------------------------------------------------
+; input a0.l .... pointer to EIF data
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;-------------------------------------------------------------------------------
+; TODO: error checking? (for now it ignores the invalid bits, just like the
+; YM2612 would do)
+;*******************************************************************************
+
+DecodeInstrument:
+    move.b  (a0)+, d0                   ; Read register $B0
+    move.b  d0, d1                        ; (algorithm and feedback)
+    lsr.b   #3, d1
+    andi.b  #$07, d0
+    andi.b  #$07, d1
+    move.b  d0, (Algorithm).w
+    move.b  d1, (Feedback).w
+    
+    lea     (SlotMUL).w, a1             ; Read registers $30 to $3C
+    lea     (SlotDT).w, a2                ; (multiplier and detune)
+    moveq   #NUM_SLOTS-1, d7
+@Reg30:
+    move.b  (a0)+, d0
+    move.b  d0, d1
+    lsr.b   #4, d1
+    andi.b  #$0F, d0
+    andi.b  #$07, d1
+    move.b  d0, (a1)+
+    move.b  d1, (a2)+
+    dbf     d7, @Reg30
+    
+    lea     (SlotTL).w, a1              ; Read registers $40 to $4C
+    moveq   #NUM_SLOTS-1, d7              ; (total level)
+@Reg40:
+    moveq   #$7F, d0
+    and.b   (a0)+, d0
+    move.b  d0, (a1)+
+    dbf     d7, @Reg40
+    
+    lea     (SlotAR).w, a1              ; Read registers $50 to $5C
+    lea     (SlotKS).w, a2                ; (attack rate and key scaling)
+    moveq   #NUM_SLOTS-1, d7
+@Reg50:
+    move.b  (a0)+, d0
+    move.b  d0, d1
+    rol.b   #2, d1
+    andi.b  #$1F, d0
+    andi.b  #$03, d1
+    move.b  d0, (a1)+
+    move.b  d1, (a2)+
+    dbf     d7, @Reg50
+    
+    lea     (SlotDR).w, a1              ; Read registers $60 to $6C
+    lea     (SlotAM).w, a2                ; (decay rate and AM enable)
+    moveq   #NUM_SLOTS-1, d7
+@Reg60:
+    move.b  (a0)+, d0
+    move.b  d0, d1
+    rol.b   #1, d1
+    andi.b  #$1F, d0
+    andi.b  #$01, d1
+    move.b  d0, (a1)+
+    move.b  d1, (a2)+
+    dbf     d7, @Reg60
+    
+    lea     (SlotSR).w, a1              ; Read registers $70 to $7C
+    moveq   #NUM_SLOTS-1, d7              ; (sustain rate)
+@Reg70:
+    moveq   #$1F, d0
+    and.b   (a0)+, d0
+    move.b  d0, (a1)+
+    dbf     d7, @Reg70
+    
+    lea     (SlotRR).w, a1              ; Read registers $80 to $8C
+    lea     (SlotSL).w, a2                ; (release rate and sustain level)
+    moveq   #NUM_SLOTS-1, d7
+@Reg80:
+    move.b  (a0)+, d0
+    move.b  d0, d1
+    lsr.b   #4, d1
+    andi.b  #$0F, d0
+    move.b  d0, (a1)+
+    move.b  d1, (a2)+
+    dbf     d7, @Reg80
+    
+    lea     (SlotSsgEg).w, a1           ; Read registers $90 to $9C
+    moveq   #NUM_SLOTS-1, d7              ; (SSG-EG)
+@Reg90:
+    moveq   #$0F, d0
+    move.b  (a0)+, d0
+    move.b  @SsgEgTable(pc,d0.w), (a1)+
+    dbf     d7, @Reg90
+    
+    moveq   #11-1, d7                   ; S2 and S3 are swapped in the register
+    lea     (SlotMUL+1).w, a1             ; order, so go through all slot fields
+@FixUpS2S3:                               ; to fix this
+    move.b  (a1), d0
+    move.b  1(a1), d1
+    move.b  d0, 1(a1)
+    move.b  d1, (a1)
+    addq.l  #4, a1
+    dbf     d7, @FixUpS2S3
+    
+    rts                                 ; End of subroutine
+
+;-------------------------------------------------------------------------------
+
+@SsgEgTable:
+    dc.b    0,0,0,0,0,0,0,0, 1,2,3,4,5,6,7,8
+
+;*******************************************************************************
+; EncodeInstrument
+; Generates an instrument in EIF format out of the editor values.
+;-------------------------------------------------------------------------------
+; input a0.l .... pointer to output
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+EncodeInstrument:
+    move.b  (Feedback).w, d0            ; Store register $B0
+    lsl.b   #3, d0                        ; (algorithm and feedback)
+    or.b    (Algorithm).w, d0
+    move.b  d0, (a0)+
+    
+    lea     (SlotMUL).w, a1             ; Store registers $30 to $3C
+    lea     (SlotDT).w, a2                ; (multiplier and detune)
+    moveq   #NUM_SLOTS-1, d7
+@Reg30:
+    move.b  (a2)+, d0
+    lsl.b   #4, d0
+    or.b    (a1)+, d0
+    move.b  d0, (a0)+
+    dbf     d7, @Reg30
+    
+    lea     (SlotTL).w, a1              ; Store registers $40 to $4C
+    moveq   #NUM_SLOTS-1, d7              ; (total level)
+@Reg40:
+    move.b  (a1)+, (a0)+
+    dbf     d7, @Reg40
+    
+    lea     (SlotAR).w, a1              ; Store registers $50 to $5C
+    lea     (SlotKS).w, a2                ; (attack rate and key scaling)
+    moveq   #NUM_SLOTS-1, d7
+@Reg50:
+    move.b  (a2)+, d0
+    ror.b   #2, d0
+    or.b    (a1)+, d0
+    move.b  d0, (a0)+
+    dbf     d7, @Reg50
+    
+    lea     (SlotDR).w, a1              ; Store registers $60 to $6C
+    lea     (SlotAM).w, a2                ; (decay rate and AM enable)
+    moveq   #NUM_SLOTS-1, d7
+@Reg60:
+    move.b  (a2)+, d0
+    ror.b   #1, d0
+    or.b    (a1)+, d0
+    move.b  d0, (a0)+
+    dbf     d7, @Reg60
+    
+    lea     (SlotSR).w, a1              ; Store registers $70 to $7C
+    moveq   #NUM_SLOTS-1, d7              ; (sustain rate)
+@Reg70:
+    move.b  (a1)+, (a0)+
+    dbf     d7, @Reg70
+    
+    lea     (SlotRR).w, a1              ; Store registers $80 to $8C
+    lea     (SlotSL).w, a2                ; (release rate and sustain level)
+    moveq   #NUM_SLOTS-1, d7
+@Reg80:
+    move.b  (a2)+, d0
+    lsl.b   #4, d0
+    or.b    (a1)+, d0
+    move.b  d0, (a0)+
+    dbf     d7, @Reg80
+    
+    moveq   #0, d0                      ; Store registers $90 to $9C
+    lea     (SlotSsgEg).w, a1             ; (SSG-EG)
+    moveq   #NUM_SLOTS-1, d7
+@Reg90:
+    move.b  (a1)+, d0
+    move.b  @SsgEgTable(pc,d0.w), (a0)+
+    dbf     d7, @Reg90
+    
+    subq.l  #3, a0                      ; S2 and S3 are swapped in the register
+    moveq   #7-1, d7                      ; order, so go through all the slot
+@FixUpS2S3:                               ; registers to fix this
+    move.b  (a0), d0
+    move.b  1(a0), d1
+    move.b  d0, 1(a0)
+    move.b  d1, (a0)
+    subq.l  #4, a0
+    dbf     d7, @FixUpS2S3
+    
+    rts                                 ; End of subroutine
+
+;-------------------------------------------------------------------------------
+
+@SsgEgTable:
+    dc.b    0, 8,9,10,11,12,13,14,15
+    even

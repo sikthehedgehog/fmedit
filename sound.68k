@@ -1,0 +1,190 @@
+;*******************************************************************************
+; InitSound
+; Initializes the sound hardware.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+InitSound:
+    move.w  #$100, (Z80BusReq)          ; Hold onto the Z80 bus and let go of
+    move.w  #$100, (Z80Reset)             ; Z80 reset, this way we have access
+                                          ; to the YM2612 while the Z80 doesn't
+                                          ; get to run anything.
+    
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; WriteFmReg
+; Writes to a FM register.
+;-------------------------------------------------------------------------------
+; input d0.b .... value to write
+; input d1.b .... register number
+; input d2.b .... register bank
+;-------------------------------------------------------------------------------
+; modifies ...... d2, a0-a2 (not d0-d1!!)
+;*******************************************************************************
+
+WriteFmReg:
+    ext.w   d2                          ; Get pointer to the address port for
+    add.w   d2, d2                        ; this bank
+    lea     (YmAddr1), a0
+    lea     (a0,d2.w), a0
+    
+@Wait1:                                 ; Wait for the YM2612 to be ready (it
+    tst.b   (YmAddr1)                     ; probably is already but whatever)
+    bmi.s   @Wait1
+    
+    move.b  d1, (a0)+                   ; Write register number
+    
+    nop                                 ; YM2612 is *that* slow
+    nop
+@Wait2:                                 ; Wait for the YM2612 to be ready
+    tst.b   (YmAddr1)
+    bmi.s   @Wait2
+    
+    move.b  d0, (a0)+                   ; Write new value
+    rts                                 ; End of subroutine
+
+;*******************************************************************************
+; LoadFmInstrument
+; Loads the instrument in the EIF buffer into the first FM channel.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+LoadFmInstrument:
+    lea     (EIFData).w, a6             ; Pointer to instrument data
+    ;lea     Preset_SnareDrum(pc), a6
+    lea     @RegisterTable(pc), a5      ; Pointer to register order
+    
+    moveq   #@NUM_REG-1, d7             ; Loop through all registers
+@Loop:
+    move.b  (a6)+, d0                   ; Get register value
+    move.b  (a5)+, d1                   ; Get register number
+    moveq   #0, d2                      ; Always 1st bank
+    bsr     WriteFmReg                  ; Write the register
+    
+    dbf     d7, @Loop                   ; Go to next register
+    rts                                 ; End of subroutine
+
+;-------------------------------------------------------------------------------
+; Order in which all the registers have to be written.
+; This is the same order in which EIF stores the data.
+;-------------------------------------------------------------------------------
+
+@RegisterTable:
+    dc.b    $B0
+    dc.b    $30, $34, $38, $3C
+    dc.b    $40, $44, $48, $4C
+    dc.b    $50, $54, $58, $5C
+    dc.b    $60, $64, $68, $6C
+    dc.b    $70, $74, $78, $7C
+    dc.b    $80, $84, $88, $8C
+    dc.b    $90, $94, $98, $9C
+    
+@NUM_REG:   equ *-@RegisterTable
+    even
+
+;*******************************************************************************
+; PlayFmNote
+; Starts playing a note in the 1st FM channel.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+PlayFmNote:
+    moveq   #$FFFFFFF0, d0              ; Issue a key-on
+    moveq   #$28, d1
+    moveq   #0, d2
+    bra     WriteFmReg
+
+;*******************************************************************************
+; StopFmNote
+; Stops whatever note is going on in the 1st FM channel.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+StopFmNote:
+    moveq   #0, d0                      ; Issue a key-off
+    moveq   #$28, d1
+    moveq   #0, d2
+    bra     WriteFmReg
+
+;*******************************************************************************
+; UpdateFmPitch
+; Sets the frequency of the 1st FM channel to match the pitch in the editor.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+UpdateFmPitch:
+    moveq   #$7F, d0                    ; Get current pitch
+    and.b   (Pitch).w, d0
+    divu.w  #12, d0                     ; Split into semitone and octave
+    
+    lsl.w   #8, d0                      ; Convert semitone and octave into the
+    lsl.w   #3, d0                        ; required frequency value to write
+    move.l  d0, d1                        ; to the YM2612
+    swap    d1
+    add.w   d1, d1
+    or.w    @FreqTable(pc,d1.w), d0
+    
+    ror.w   #8, d0                      ; Write upper byte of frequency
+    moveq   #$FFFFFFA4, d1
+    moveq   #0, d2
+    bsr     WriteFmReg
+    
+    rol.w   #8, d0                      ; Write lower byte of frequency
+    subq.w  #4, d1
+    moveq   #0, d2
+    bra     WriteFmReg
+
+;-------------------------------------------------------------------------------
+; Frequencies for every semitone within an octave
+;-------------------------------------------------------------------------------
+
+@FreqTable:
+    dc.w    644, 681, 722, 765
+    dc.w    810, 858, 910, 964
+    dc.w    1021, 1081, 1146, 1214
+
+;*******************************************************************************
+; UpdateLfo
+; Updates the LFO setting to match the value in the editor.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+UpdateLfo:
+    move.b  (LfoValue).w, d0            ; Get LFO setting
+    bmi.s   @LfoOff                     ; Is LFO off?
+    
+    addq.b  #8, d0                      ; Turn on LFO enable
+    moveq   #$22, d1                    ; Write LFO register
+    moveq   #0, d2
+    bra     WriteFmReg
+    
+@LfoOff:
+    moveq   #0, d0                      ; LFO disabled
+    moveq   #$22, d1                    ; Write LFO register
+    moveq   #0, d2
+    bra     WriteFmReg
+
+;*******************************************************************************
+; UpdatePmsAms
+; Updates the PMS and AMS setting for the 1st FM channel to match the values
+; in the editor.
+;-------------------------------------------------------------------------------
+; modifies ...... all
+;*******************************************************************************
+
+UpdatePmsAms:
+    move.b  (AmsValue).w, d0            ; Get AMS bits
+    lsl.b   #4, d0                      ; Put them in place
+    or.b    (PmsValue).w, d0            ; Get PMS bits
+    ori.b   #$C0, d0                    ; Force both speakers on
+    
+    moveq   #$FFFFFFB4, d1              ; Set pan/PMS/AMS register
+    moveq   #0, d2
+    bra     WriteFmReg

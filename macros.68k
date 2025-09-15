@@ -1,0 +1,91 @@
+;*******************************************************************************
+; WriteTwoWords hiword, loword, into
+; Macro to make a move.l instruction that writes two words as a longword. Used
+; for readability reasons where we're trying to optimize code. Destination can
+; be anything that move.l can take as a second operand.
+;-------------------------------------------------------------------------------
+; param hiword ... high word (first word)
+; param loword ... low word (second word)
+; param into ..... destination
+;*******************************************************************************
+
+WriteTwoWords macro hiword, loword, into
+    move.l  #((\hiword)<<16)|((\loword)&$FFFF), \into
+    endm
+
+;*******************************************************************************
+; SetVramAddr addr, into
+; SetCramAddr addr, into
+; SetVsramAddr addr, into
+;
+; Macros to make a VDP command to set a VRAM, CRAM or VSRAM address for writing.
+; The address must be constant, but the command can be written anywhere (whether
+; directly to the VDP, kept in a register, etc.)
+;-------------------------------------------------------------------------------
+; param addr ... address to set
+; param into ... where to write command
+;*******************************************************************************
+
+SetXramAddr: macro addr, into, cmd
+    move.l  #(\cmd)|(((\addr)&$3FFF)<<16)|((\addr)>>14), \into
+    endm
+
+;-------------------------------------------------------------------------------
+
+SetVramAddr: macro addr, into
+    SetXramAddr \addr, \into, $40000000
+    endm
+
+SetCramAddr: macro addr, into
+    SetXramAddr \addr, \into, $C0000000
+    endm
+
+SetVsramAddr: macro addr, into
+    SetXramAddr \addr, \into, $40000010
+    endm
+
+;*******************************************************************************
+; VramAddrToCmd reg
+; Macro to turn a VRAM address in a d0-d7 register into a VDP command. The
+; command is written back to that register.
+;-------------------------------------------------------------------------------
+; param reg ... register with VRAM address (d0..d7)
+;*******************************************************************************
+
+VramAddrToCmd: macro reg
+    swap    d0
+    clr.w   d0
+    swap    d0
+    lsl.l   #2, d0
+    lsr.w   #2, d0
+    ori.w   #$4000, d0
+    swap    d0
+    endm
+
+;*******************************************************************************
+; SetXYAddrA x, y
+; Macro to make a move.w instruction that writes the VRAM address for the given
+; coordinates in plane A (the actual address, NOT a command). The destination
+; can be anything that can be a destination for move.w
+;-------------------------------------------------------------------------------
+; param x ...... X coordinate
+; param y ...... Y coordinate
+; param into ... where to write VRAM address
+;*******************************************************************************
+
+SetXYAddrA: macro x, y, into
+    move.w  #PLANEA_ADDR+((\x)*2)+((\y)*TILEMAP_W*2), \into
+    endm
+
+;*******************************************************************************
+; DataXYAddrA x, y
+; Macro to make a dc.w instruction that holds the VRAM address for the given
+; coordinates in plane A.
+;-------------------------------------------------------------------------------
+; param x ... X coordinate
+; param y ... Y coordinate
+;*******************************************************************************
+
+DataXYAddrA: macro x, y
+    dc.w    PLANEA_ADDR+((\x)*2)+((\y)*TILEMAP_W*2)
+    endm
