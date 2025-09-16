@@ -34,7 +34,7 @@
     dcb.b   $180-*, $20
     dc.b    "AP SIK-FMED-XY"            ; Unique identifier
     dc.w    $0000                       ; Checksum (placeholder)
-    dc.b    "J"                         ; Device support
+    dc.b    "J6"                        ; Device support
     dcb.b   $1A0-*, $20
     dc.l    $000000, $3FFFFF            ; ROM address range
     dc.l    $FF0000, $FFFFFF            ; RAM address range
